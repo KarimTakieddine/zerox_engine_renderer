@@ -4,7 +4,7 @@
 #include <zerox_types.h>
 
 #include "api_memory.h"
-#include "live_mesh.h"
+#include "live_mesh.hpp"
 #include "memory_ref.h"
 
 namespace renderer
