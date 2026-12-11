@@ -1,374 +1,200 @@
-#include <string>
-#include <vector>
+#include <cstring>
 
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/trigonometric.hpp>
+#include <padding.h>
+#include <zerox_memory_header.h>
 
-#include <zerox_render_entity.h>
+#include "mesh_buffers.h"
+#include "renderer.h"
+#include "renderer_constants.h"
 
-#include "camera.h"
-#include "eye.h"
-#include "frustum.h"
-#include "mesh.hpp"
-#include "render_command_types.h"
-#include "renderer.hpp"
-#include "shader.h"
-#include "shader_program.h"
-#include "uniform_buffer_segment.h"
+namespace
+{
+	using namespace ZeroXBridge;
+
+	usize getMemoryBlockSize(const MemoryHeader* header)
+	{
+		const usize unalignedSize = sizeof(MemoryHeader) + ( static_cast<usize>(header->count) * header->size );
+
+		return unalignedSize + padding::getPaddingBytes(renderer::DATA_ALIGNMENT, unalignedSize);
+	}
+
+	template<typename T, renderer::MemoryType M>
+	T* allocateMemoryBlock(renderer::Allocator* allocator, usize count, const T* data, usize* size)
+	{
+		const auto* header = allocator->requestMemory<MemoryHeader>(
+			MemoryHeader{
+				.count	= static_cast<u32>(count),
+				.type	= static_cast<ZeroXBridge::MemoryType>(M),
+				.size	= sizeof(T)
+			});
+
+		if (size)
+		{
+			*size += getMemoryBlockSize(header);
+		}
+
+		if (count == 0)
+		{
+			return nullptr;
+		}
+
+		T* blockData = allocator->requestMemoryArray<T>(count);
+
+		if (data)
+		{
+			std::memcpy(blockData, data, count * sizeof(T));
+		}
+
+		return blockData;
+	}
+
+	template<typename T, renderer::MemoryType M>
+	std::span<T> readMemoryBlock(u8* rawData, usize* offset)
+	{
+		const usize headerOffset = *offset;
+
+		const auto* header = reinterpret_cast<const MemoryHeader*>(rawData + headerOffset);
+
+		*offset += getMemoryBlockSize(header);
+
+		if (header->type != static_cast<ZeroXBridge::MemoryType>(M))
+		{
+			return { };
+		}
+
+		const usize count = static_cast<usize>(header->count);
+
+		if (count == 0)
+		{
+			return { };
+		}
+
+		return { reinterpret_cast<T*>(rawData + headerOffset + sizeof(MemoryHeader)), count };
+	}
+}
 
 namespace renderer
 {
-    void allocateBuffers(Allocator* allocator, size_t count)
-    {
-        allocator->requestMemory<uint64_t>(count);
-        allocator->requestMemoryArray<unsigned int>(count);
-    }
-
-    void allocateVertexArrays(Allocator* allocator, size_t count)
-    {
-        allocator->requestMemory<uint64_t>(count);
-        allocator->requestMemoryArray<unsigned int>(count);
-    }
-
-    void allocateTextures(Allocator* allocator, size_t count)
-    {
-        allocator->requestMemory<uint64_t>(count);
-        allocator->requestMemoryArray<unsigned int>(count);
-    }
-
-    void allocateMeshes(Allocator* allocator, size_t count, const Mesh* meshes)
-    {
-        auto* meshCount = allocator->requestMemory<uint64_t>(count);
-        
-        for (size_t i = 0; i < *meshCount; ++i)
-        {
-            const Mesh& mesh = meshes[i];
-
-            auto* bufferIndices = allocator->requestMemory<MeshBufferIndices>();
-
-            auto* vertexCount   = allocator->requestMemory<uint64_t>(mesh.vertexCount);
-            auto* vertices      = allocator->requestMemoryArray<Vertex>(*vertexCount);
-            for (uint64_t j = 0; j < *vertexCount; ++j)
-            {
-                vertices[j] = mesh.vertices[j];
-            }
-
-            auto* triangleCount = allocator->requestMemory<uint64_t>(mesh.triangleCount);
-            auto* triangles     = allocator->requestMemoryArray<unsigned int>(*triangleCount);
-            for (uint64_t j = 0; j < *triangleCount; ++j)
-            {
-                triangles[j] = mesh.triangles[j]; 
-            }
-        }
-    }
-
-    void allocateShaders(Allocator* allocator, size_t count)
-    {
-        allocator->requestMemory<uint64_t>(count);
-        allocator->requestMemoryArray<Shader>(count);
-    }
-
-    void allocateShaderPrograms(Allocator* allocator, size_t count)
-    {
-        allocator->requestMemory<uint64_t>(count);
-        allocator->requestMemoryArray<ShaderProgram>(count);
-    }
-
-    void allocateCamera(Allocator* allocator)
-    {
-        allocator->requestMemory<Eye>();
-        allocator->requestMemory<Frustum>();
-        allocator->requestMemory<Camera>();
-    }
-
-    void setCameraEye(const MutableGraphicsMemory& memory, const Eye* eye)
-    {
-        *( memory.cameraEye.data() ) = *eye;
-    }
-
-    void setCameraFrustum(const MutableGraphicsMemory& memory, const Frustum* frustum)
-    {
-        *( memory.cameraFrustum.data() ) = *frustum;
-    }
-
-    void updateCamera(const MutableGraphicsMemory& memory)
-    {
-        const auto* eye     = memory.cameraEye.data();
-        const auto* frustum = memory.cameraFrustum.data();
-        auto* camera        = memory.camera.data();
-
-        camera->projection = glm::perspective(glm::radians(frustum->fov), frustum->aspect, frustum->nearPlane, frustum->farPlane);
-        camera->view        = glm::lookAtRH(eye->position, eye->target, eye->up);
-    }
-
-    void setCameraAspectRatio(const MutableGraphicsMemory& memory, int width, int height)
-    {
-        memory.cameraFrustum.data()->aspect = static_cast<float>(width) / height;
-
-        updateCamera(memory);
-    }
-
-    void allocateUniformBuffer(Allocator* allocator, size_t segmentCount)
-    {
-        allocator->requestMemory<unsigned int>();
-        allocator->requestMemory<uint64_t>(segmentCount);
-        allocator->requestMemoryArray<UniformBufferSegment>(segmentCount);
-    }
-
-    bool mapCameraUniforms(const MutableGraphicsMemory& memory)
-    {
-        const auto segments = memory.uniformBufferSegments;
-
-        if (segments.size() != 4)
-        {
-            return false;
-        }
-
-        auto* segmentData = segments.data();
-
-        const auto* camera = memory.camera.data();
-
-        segmentData[0].data = &camera->projection;
-        segmentData[1].data = &camera->localToWorld;
-        segmentData[2].data = &camera->localRotation;
-        segmentData[3].data = &camera->view;
-
-        return true;
-    }
-
-    void allocateRenderBatchCount(Allocator* allocator)
-    {
-        allocator->requestMemory<uint64_t>();
-    }
-
-    void allocateGraphicsResources(Allocator* allocator, const GraphicsConfig* config)
-    {
-        allocator->allocate(ALLOCATOR_SIZE);
-
-        allocateBuffers(allocator, config->bufferCount);
-        allocateVertexArrays(allocator, config->vertexArrayCount);
-        allocateTextures(allocator, 16);
-        allocateMeshes(allocator, config->meshCount, config->meshes);
-        allocateShaders(allocator, config->shaderCount);
-        allocateShaderPrograms(allocator, config->shaderProgramCount);
-        allocateCamera(allocator);
-        allocateUniformBuffer(allocator, 4);
-    }
-
-    void initializeGraphicsResources(Allocator* allocator, const GraphicsConfig* config)
-    {
-        MutableGraphicsMemory globalMemory = readGraphicsMemory(allocator);
-
-        generateBuffers(globalMemory);
-        generateVertexArrays(globalMemory);
-        generateTextures(globalMemory);
-        generateMeshes(globalMemory);
-        loadShaders(globalMemory, config->shaders, config->shaderCount);
-        loadShaderPrograms(globalMemory, config->shaderCompileSteps, config->compileStepCount);
-        setCameraEye(globalMemory, config->cameraEye);
-        setCameraFrustum(globalMemory, config->cameraFrustum);
-        updateCamera(globalMemory);
-        generateUniformBuffer(globalMemory, 0, config->cameraUniformBuffer, config->cameraUniformNames);
-        mapCameraUniforms(globalMemory);
-        loadShaderAttributes(allocator, globalMemory);
-        loadShaderUniforms(allocator, globalMemory);
-
-        auto graphicsMemory = freezeGraphicsMemory(readGraphicsMemory(allocator));
-
-        loadEntityBindings(allocator, graphicsMemory);
-        allocateRenderBatchCount(allocator);
-
-        uploadMeshes(graphicsMemory);
-    }
-
-    void freeGraphicsResources(const MutableGraphicsMemory& memory)
-    {
-        freeShaders(memory);
-        freeTextures(memory);
-        freeVertexArrays(memory);
-        freeBuffers(memory);
-    }
-
-    void renderBatches(const ConstGraphicsMemory& memory, const glm::vec2& pixelsPerUnit)
-    {
-        const auto batchCount = *memory.renderBatchCount.data();
-
-        ConstMemoryView renderBatchView(memory.renderBatchSpan);
-        MemoryCursor<MEMORY_ALIGNMENT> renderBatchCursor;
-
-        for (uint64_t i = 0; i < batchCount; ++i)
-        {
-            const auto* batch = renderBatchView.read_object<RenderBatch>(renderBatchCursor.getOffset()).data();
-            renderBatchCursor.step<RenderBatch>();
-
-            const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(renderBatchCursor.getOffset());
-            renderBatchCursor.step_array<ZeroXBridge::RenderEntity>(entities.size());
-
-            size_t shaderProgramIndex = static_cast<size_t>(batch->shaderProgramIndex);
-
-            const ShaderProgram* shaderProgram      = memory.shaderPrograms.data() + shaderProgramIndex;
-            const EntityBindings* entityBindings    = memory.renderEntityBindings.data() + shaderProgramIndex;
-
-            renderBatch(shaderProgram, *(memory.vertexArrayObjects.data() + static_cast<size_t>(batch->vertexArrayIndex)));
-
-            for (size_t j = 0; j < entities.size(); ++j)
-            {
-                renderEntity(entities.data() + j, entityBindings, batch->drawMode, batch->elementCount, pixelsPerUnit);
-            }
-        }
-    }
-
-    void render(const ConstGraphicsMemory& memory, const glm::vec2& pixelsPerUnit)
-    {
-        uploadUniformBuffer(memory);
-
-        renderBatches(memory, pixelsPerUnit);
-    }
-
-    void handleAllocateBatchCommand(Allocator* allocator, const MutableGraphicsMemory& memory, const AllocateBatchCommand& command)
-    {
-        auto* batch = allocator->requestMemory<RenderBatch>(RenderBatch{
-            .entityCount        = command.entityCount,
-            .drawMode           = command.drawMode,
-            .meshIndex          = command.meshIndex,
-            .shaderProgramIndex = command.shaderProgramIndex,
-            .vertexArrayIndex   = command.vertexArrayIndex,
-            .elementCount       = command.elementCount
-        });
-
-        const size_t entityCount = batch->entityCount;
-
-        allocator->requestMemory<uint64_t>(entityCount);
-        allocator->requestMemoryArray<ZeroXBridge::RenderEntity>(entityCount);
-
-        ConstMemoryView meshView(memory.meshSpan);
-        MemoryCursor<16> meshCursor;
-
-        const auto* meshCount = meshView.read_object<uint64_t>(meshCursor.getOffset()).data();
-        meshCursor.step<uint64_t>();
-
-        for (size_t i = 0; i < batch->meshIndex; ++i)
-        {
-            meshCursor.step<MeshBufferIndices>();
-
-            const auto vertices = meshView.read_contiguous_array<Vertex>(meshCursor.getOffset());
-            meshCursor.step_array<Vertex>(vertices.size());
-
-            const auto triangles = meshView.read_contiguous_array<unsigned int>(meshCursor.getOffset());
-            meshCursor.step_array<unsigned int>(triangles.size());
-        }
-
-        const auto* buffers = meshView.read_object<MeshBufferIndices>(meshCursor.getOffset()).data();
-        meshCursor.step<MeshBufferIndices>();
-
-        const auto vertices = meshView.read_contiguous_array<Vertex>(meshCursor.getOffset());
-        meshCursor.step_array<Vertex>(vertices.size());
-
-        const auto triangles = meshView.read_contiguous_array<unsigned int>(meshCursor.getOffset());
-        meshCursor.step_array<unsigned int>(triangles.size());
-
-        const auto triangleCount = static_cast<unsigned int>(triangles.size());
-        if (command.elementCount != triangleCount)
-        {
-            batch->elementCount = triangleCount;
-        }
-
-        const ShaderProgram* shaderProgram  = memory.shaderPrograms.data() + static_cast<size_t>(batch->shaderProgramIndex);
-        const unsigned int vertexArray      = *(memory.vertexArrayObjects.data() + static_cast<size_t>(batch->vertexArrayIndex));
-
-        renderBatch(shaderProgram, vertexArray);
-
-        setVertexLayout(
-            shaderProgram,
-            memory.renderEntityBindings.data() + static_cast<size_t>(batch->shaderProgramIndex),
-            vertexArray,
-            buffers);
-
-        ++(*memory.renderBatchCount.data());
-    }
-
-    void handleUpdateTransformCommand(Allocator* allocator, const MutableGraphicsMemory& memory, const UpdateTransformCommand& command)
-    {
-        MutableMemoryView renderBatchView(memory.renderBatchSpan);
-        MemoryCursor<16> batchCursor;
-
-        for (size_t i = 0; i < command.batchIndex; ++i)
-        {
-            batchCursor.step<RenderBatch>();
-            const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(batchCursor.getOffset());
-            batchCursor.step_array<ZeroXBridge::RenderEntity>(entities.size());
-        }
-
-        batchCursor.step<RenderBatch>();
-        const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(batchCursor.getOffset());
-
-        (entities.data() + command.entityIndex)->transform = command.transform;
-    }
-
-    void handleUpdateMaterialCommand(Allocator* allocator, const MutableGraphicsMemory& memory, const UpdateMaterialCommand& command)
-    {
-        MutableMemoryView renderBatchView(memory.renderBatchSpan);
-        MemoryCursor<16> batchCursor;
-
-        for (size_t i = 0; i < command.batchIndex; ++i)
-        {
-            batchCursor.step<RenderBatch>();
-            const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(batchCursor.getOffset());
-            batchCursor.step_array<ZeroXBridge::RenderEntity>(entities.size());
-        }
-
-        batchCursor.step<RenderBatch>();
-        const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(batchCursor.getOffset());
-
-        (entities.data() + command.entityIndex)->material = command.material;
-    }
-
-    void handleSetClientAreaCommand(Allocator* allocator, const MutableGraphicsMemory& memory, const SetClientAreaCommand& command)
-    {
-        const int width     = static_cast<int>(command.width);
-        const int height    = static_cast<int>(command.height);
-
-        setViewportArea(width, height);
-        setCameraAspectRatio(memory, width, height);
-    }
-
-    void handleSetTextureLayerCommand(Allocator* allocator, const MutableGraphicsMemory& memory, const SetTextureLayerCommand& command)
-    {
-        MutableMemoryView renderBatchView(memory.renderBatchSpan);
-        MemoryCursor<16> batchCursor;
-
-        for (size_t i = 0; i < command.batchIndex; ++i)
-        {
-            batchCursor.step<RenderBatch>();
-            const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(batchCursor.getOffset());
-            batchCursor.step_array<ZeroXBridge::RenderEntity>(entities.size());
-        }
-
-        batchCursor.step<RenderBatch>();
-        const auto entities = renderBatchView.read_contiguous_array<ZeroXBridge::RenderEntity>(batchCursor.getOffset());
-
-        (entities.data() + command.entityIndex)->layer = command.layer;
-    }
-
-    float getFovDegrees(const Camera* camera)
-    {
-        const glm::mat4 projection = camera->projection;
-
-        return glm::degrees(2 * atan(1.0f / projection[1][1]));
-    }
-
-    glm::vec2 getViewportWorldDimensions(const Camera* camera, const Eye* eye, const Frustum* frustum)
-    {
-        const float worldHeight = 2 * frustum->nearPlane * eye->position.z * glm::tan(glm::radians(getFovDegrees(camera) * 0.5f));
-
-        return { worldHeight * frustum->aspect, worldHeight };
-    }
-
-    glm::vec2 getPixelsPerUnit(int clientWidth, int clientHeight, const glm::vec2& worldDimensions)
-    {
-        return {
-            clientWidth / worldDimensions.x,
-            clientHeight / worldDimensions.y
-        };
-    }
+	usize allocateApiMemory(Allocator* allocator, usize bufferCount, usize vertexArrayCount, usize textureCount)
+	{
+		usize allocatedSize{ 0 };
+
+		::allocateMemoryBlock<u32, MemoryType::BUFFER>(allocator, bufferCount, nullptr, &allocatedSize);
+		::allocateMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(allocator, vertexArrayCount, nullptr, &allocatedSize);
+		::allocateMemoryBlock<u32, MemoryType::TEXTURE>(allocator, textureCount, nullptr, &allocatedSize);
+
+		return allocatedSize;
+	}
+
+	ApiMemory readApiMemory(Allocator* allocator, usize* offset)
+	{
+		auto* rawData = reinterpret_cast<u8*>(allocator->peek());
+
+		return {
+			.buffers		= readMemoryBlock<u32, renderer::MemoryType::BUFFER>(rawData, offset),
+			.vertexArrays	= readMemoryBlock<u32, renderer::MemoryType::VERTEX_ARRAY>(rawData, offset),
+			.textures		= readMemoryBlock<u32, renderer::MemoryType::TEXTURE>(rawData, offset)
+		};
+	}
+
+	usize allocateMeshes(Allocator* allocator, const MeshView* meshes, usize count)
+	{
+		usize allocatedSize{ 0 };
+
+		for (usize i = 0; i < count; ++i)
+		{
+			const MeshView* mesh = meshes + i;
+
+			const auto meshVertices = mesh->vertices;
+			const auto meshElements = mesh->elements;
+
+			::allocateMemoryBlock<Vertex, MemoryType::VERTEX_DATA>(allocator, meshVertices.size(), meshVertices.data(), &allocatedSize);
+			::allocateMemoryBlock<u32, MemoryType::ELEMENT_DATA>(allocator, meshElements.size(), meshElements.data(), &allocatedSize);
+		}
+
+		return allocatedSize;
+	}
+
+	usize allocateMeshBuffers(Allocator* allocator, usize count, const ApiMemory& memory)
+	{
+		const usize bufferCount = count << 1;
+		
+		const auto bufferIds = memory.buffers;
+
+		if (bufferCount > bufferIds.size())
+		{
+			return 0;
+		}
+
+		usize allocatedSize{ 0 };
+
+		const u32* bufferIdData = bufferIds.data();
+
+		auto* meshBuffers = ::allocateMemoryBlock<MeshBuffers, MemoryType::MESH_BUFFER>(allocator, count, nullptr, &allocatedSize);
+
+		for (usize i = 0; i < count; ++i)
+		{
+			*(meshBuffers + i) = {
+				*bufferIdData++,
+				*bufferIdData++
+			};
+		}
+
+		return allocatedSize;
+	}
+
+	MeshView getMesh(const Allocator* allocator, const MemoryRef& ref)
+	{
+		auto* allocatorStart = reinterpret_cast<u8*>(allocator->peek());
+
+		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
+
+		usize meshIndex	{ 0 };
+		usize meshOffset{ ref.offset };
+
+		while (meshOffset < allocatedSize)
+		{
+			MeshView mesh = {
+				.vertices = ::readMemoryBlock<Vertex, MemoryType::VERTEX_DATA>(allocatorStart, &meshOffset),
+				.elements = ::readMemoryBlock<u32, MemoryType::ELEMENT_DATA>(allocatorStart, &meshOffset)
+			};
+
+			const auto vertices = mesh.vertices;
+			const auto elements = mesh.elements;
+
+			if (vertices.size() == 0 || elements.size() == 0)
+			{
+				++meshIndex;
+				continue;
+			}
+
+			if (meshIndex == ref.index)
+			{
+				return mesh;
+			}
+
+			++meshIndex;
+		}
+
+		return { };
+	}
+
+	LiveMesh getLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef)
+	{
+		LiveMesh result{ .mesh = getMesh(allocator, meshRef) };
+
+		usize buffersOffset	{ buffersRef.offset };
+		auto buffers = ::readMemoryBlock<MeshBuffers, MemoryType::MESH_BUFFER>(reinterpret_cast<u8*>(allocator->peek()), &buffersOffset);
+
+		const usize buffersIndex = buffersRef.index;
+
+		if (buffersIndex >= buffers.size())
+		{
+			return result;
+		}
+
+		result.buffers = buffers.data() + buffersIndex;
+
+		return result;
+	}
 }
