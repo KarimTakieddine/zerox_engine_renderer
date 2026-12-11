@@ -91,9 +91,9 @@ namespace renderer
 		auto* rawData = reinterpret_cast<u8*>(allocator->peek());
 
 		return {
-			.buffers		= readMemoryBlock<u32, renderer::MemoryType::BUFFER>(rawData, offset),
-			.vertexArrays	= readMemoryBlock<u32, renderer::MemoryType::VERTEX_ARRAY>(rawData, offset),
-			.textures		= readMemoryBlock<u32, renderer::MemoryType::TEXTURE>(rawData, offset)
+			.buffers		= readMemoryBlock<u32, MemoryType::BUFFER>(rawData, offset),
+			.vertexArrays	= readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawData, offset),
+			.textures		= readMemoryBlock<u32, MemoryType::TEXTURE>(rawData, offset)
 		};
 	}
 
