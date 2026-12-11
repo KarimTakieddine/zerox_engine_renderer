@@ -19,11 +19,13 @@ namespace renderer
 	ApiMemory readApiMemory(Allocator* allocator, usize* offset);
 	void initializeApiMemory(const ApiMemory& memory);
 
-	usize allocateMeshes(Allocator* allocator, const MeshView* meshes, usize count);
+	usize allocateMeshes(Allocator* allocator, const ConstMeshView* meshes, usize count);
 	usize allocateMeshBuffers(Allocator* allocator, usize count, const ApiMemory& memory);
 
-	MeshView getMesh(const Allocator* allocator, const MemoryRef& ref);
-	LiveMesh getLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef);
+	MutableMeshView getMesh(const Allocator* allocator, const MemoryRef& ref);
+	ConstMeshView getConstMesh(const Allocator* allocator, const MemoryRef& ref);
+	MutableLiveMesh getLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef);
+	ConstLiveMesh getConstLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef);
 
 	void freeApiMemory(const ApiMemory& memory);
 }

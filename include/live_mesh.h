@@ -2,7 +2,7 @@
 
 #include <zerox_types.h>
 
-#include "mesh_view.h"
+#include "mesh_view.hpp"
 
 namespace renderer
 {
@@ -10,9 +10,21 @@ namespace renderer
 
 	struct MeshBuffers;
 
+	template<bool IsConst = false>
 	struct LiveMesh
 	{
-		MeshView mesh;
+		MeshView<IsConst> mesh;
 		MeshBuffers* buffers{ nullptr };
 	};
+
+	using MutableLiveMesh	= LiveMesh<>;
+	using ConstLiveMesh		= LiveMesh<true>;
+
+	inline ConstLiveMesh toConst(const MutableLiveMesh& liveMesh)
+	{
+		return {
+			.mesh		= toConst(liveMesh.mesh),
+			.buffers	= liveMesh.buffers
+		};
+	}
 }

@@ -97,13 +97,13 @@ namespace renderer
 		};
 	}
 
-	usize allocateMeshes(Allocator* allocator, const MeshView* meshes, usize count)
+	usize allocateMeshes(Allocator* allocator, const ConstMeshView* meshes, usize count)
 	{
 		usize allocatedSize{ 0 };
 
 		for (usize i = 0; i < count; ++i)
 		{
-			const MeshView* mesh = meshes + i;
+			const ConstMeshView* mesh = meshes + i;
 
 			const auto meshVertices = mesh->vertices;
 			const auto meshElements = mesh->elements;
@@ -143,7 +143,7 @@ namespace renderer
 		return allocatedSize;
 	}
 
-	MeshView getMesh(const Allocator* allocator, const MemoryRef& ref)
+	MutableMeshView getMesh(const Allocator* allocator, const MemoryRef& ref)
 	{
 		auto* allocatorStart = reinterpret_cast<u8*>(allocator->peek());
 
@@ -154,7 +154,7 @@ namespace renderer
 
 		while (meshOffset < allocatedSize)
 		{
-			MeshView mesh = {
+			MutableMeshView mesh = {
 				.vertices = ::readMemoryBlock<Vertex, MemoryType::VERTEX_DATA>(allocatorStart, &meshOffset),
 				.elements = ::readMemoryBlock<u32, MemoryType::ELEMENT_DATA>(allocatorStart, &meshOffset)
 			};
@@ -179,9 +179,14 @@ namespace renderer
 		return { };
 	}
 
-	LiveMesh getLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef)
+	ConstMeshView getConstMesh(const Allocator* allocator, const MemoryRef& ref)
 	{
-		LiveMesh result{ .mesh = getMesh(allocator, meshRef) };
+		return toConst(getMesh(allocator, ref));
+	}
+
+	MutableLiveMesh getLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef)
+	{
+		MutableLiveMesh result{ .mesh = getMesh(allocator, meshRef) };
 
 		usize buffersOffset	{ buffersRef.offset };
 		auto buffers = ::readMemoryBlock<MeshBuffers, MemoryType::MESH_BUFFER>(reinterpret_cast<u8*>(allocator->peek()), &buffersOffset);
@@ -196,5 +201,10 @@ namespace renderer
 		result.buffers = buffers.data() + buffersIndex;
 
 		return result;
+	}
+
+	ConstLiveMesh getConstLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef)
+	{
+		return toConst(getLiveMesh(allocator, meshRef, buffersRef));
 	}
 }
