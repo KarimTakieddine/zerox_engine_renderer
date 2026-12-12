@@ -37,6 +37,7 @@ namespace renderer
 
 	u32 createShader(ShaderType type);
 	bool setShaderSource(u32 shader, const char* source);
+	bool isCompiled(u32 shader);
 	bool compileShader(u32 shader);
 	bool loadShader(u32 shader, const char* source);
 

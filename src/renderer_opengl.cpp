@@ -83,14 +83,19 @@ namespace renderer
 		return true;
 	}
 
-	bool compileShader(u32 shader)
+	bool isCompiled(u32 shader)
 	{
-		glCompileShader(shader);
-
 		GLint compileStatus{ GL_FALSE };
 		glGetShaderiv(shader, GL_COMPILE_STATUS, &compileStatus);
 
 		return ( compileStatus == GL_TRUE );
+	}
+
+	bool compileShader(u32 shader)
+	{
+		glCompileShader(shader);
+
+		return isCompiled(shader);
 	}
 
 	bool loadShader(u32 shader, const char* source)
