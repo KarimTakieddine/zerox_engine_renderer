@@ -21,6 +21,7 @@ namespace renderer
 
 	usize allocateMeshes(Allocator* allocator, const ConstMeshView* meshes, usize count);
 	usize allocateMeshBuffers(Allocator* allocator, usize count, const ApiMemory& memory);
+	bool uploadLiveMesh(const ConstLiveMesh& liveMesh);
 
 	MutableMeshView getMesh(const Allocator* allocator, const MemoryRef& ref);
 	ConstMeshView getConstMesh(const Allocator* allocator, const MemoryRef& ref);

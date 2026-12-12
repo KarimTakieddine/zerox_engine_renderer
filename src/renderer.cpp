@@ -105,8 +105,8 @@ namespace renderer
 		{
 			const ConstMeshView* mesh = meshes + i;
 
-			const auto meshVertices = mesh->vertices;
-			const auto meshElements = mesh->elements;
+			const auto& meshVertices = mesh->vertices;
+			const auto& meshElements = mesh->elements;
 
 			::allocateMemoryBlock<Vertex, MemoryType::VERTEX_DATA>(allocator, meshVertices.size(), meshVertices.data(), &allocatedSize);
 			::allocateMemoryBlock<u32, MemoryType::ELEMENT_DATA>(allocator, meshElements.size(), meshElements.data(), &allocatedSize);
@@ -119,7 +119,7 @@ namespace renderer
 	{
 		const usize bufferCount = count << 1;
 		
-		const auto bufferIds = memory.buffers;
+		const auto& bufferIds = memory.buffers;
 
 		if (bufferCount > bufferIds.size())
 		{
@@ -159,8 +159,8 @@ namespace renderer
 				.elements = ::readMemoryBlock<u32, MemoryType::ELEMENT_DATA>(allocatorStart, &meshOffset)
 			};
 
-			const auto vertices = mesh.vertices;
-			const auto elements = mesh.elements;
+			const auto& vertices = mesh.vertices;
+			const auto& elements = mesh.elements;
 
 			if (vertices.size() == 0 || elements.size() == 0)
 			{
