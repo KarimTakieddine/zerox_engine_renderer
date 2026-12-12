@@ -15,6 +15,13 @@ namespace renderer
 
 	using namespace ZeroXBridge;
 
+	enum class ShaderType : u8
+	{
+		VERTEX		= 0,
+		FRAGMENT	= 1,
+		GEOMETRY	= 2
+	};
+
 	usize allocateApiMemory(Allocator* allocator, usize bufferCount, usize vertexArrayCount, usize textureCount);
 	ApiMemory readApiMemory(Allocator* allocator, usize* offset);
 	void initializeApiMemory(const ApiMemory& memory);
@@ -27,6 +34,13 @@ namespace renderer
 	ConstMeshView getConstMesh(const Allocator* allocator, const MemoryRef& ref);
 	MutableLiveMesh getLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef);
 	ConstLiveMesh getConstLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef);
+
+	u32 createShader(ShaderType type);
+	bool setShaderSource(u32 shader, const char* source);
+	bool compileShader(u32 shader);
+	bool loadShader(u32 shader, const char* source);
+
+	void freeShader(u32 shader);
 
 	void freeApiMemory(const ApiMemory& memory);
 }
