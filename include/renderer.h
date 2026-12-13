@@ -6,6 +6,7 @@
 #include "api_memory.hpp"
 #include "live_mesh.hpp"
 #include "memory_ref.h"
+#include "shader_program_view.h"
 
 namespace renderer
 {
@@ -67,4 +68,7 @@ namespace renderer
 	void initializeShaderAttribute(ShaderVariable* variable, char* name, u32 program, usize index);
 	void initializeShaderUniform(ShaderVariable* variable, char* name, u32 program, usize index);
 	void initializeShaderVariables(const Allocator* allocator, u32 program, usize* offset);
+
+	u32 getShaderProgram(const Allocator* allocator, const MemoryRef& ref);
+	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref);
 }

@@ -118,12 +118,12 @@ namespace renderer
 
 	ConstApiMemory readApiMemory(Allocator* allocator, usize* offset)
 	{
-		auto* rawData = reinterpret_cast<u8*>(allocator->peek());
+		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
 
 		return {
-			.buffers		= readMemoryBlock<u32, MemoryType::BUFFER>(rawData, offset),
-			.vertexArrays	= readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawData, offset),
-			.textures		= readMemoryBlock<u32, MemoryType::TEXTURE>(rawData, offset)
+			.buffers		= readMemoryBlock<u32, MemoryType::BUFFER>(rawBytes, offset),
+			.vertexArrays	= readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawBytes, offset),
+			.textures		= readMemoryBlock<u32, MemoryType::TEXTURE>(rawBytes, offset)
 		};
 	}
 
@@ -276,21 +276,21 @@ namespace renderer
 
 	void initializeShaderVariables(const Allocator* allocator, u32 program, usize* offset)
 	{
-		u8* rawData = reinterpret_cast<u8*>(allocator->peek());
+		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
 
 		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
 
 		while (*offset < allocatedSize)
 		{
-			auto* namesBuffer = ::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawData, offset).data();
+			auto* namesBuffer = ::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, offset).data();
 
 			if (!namesBuffer)
 			{
 				continue;
 			}
 
-			const auto shaderAttributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawData, offset);
-			const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawData, offset);
+			const auto shaderAttributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, offset);
+			const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
 
 			usize nameOffset{ 0 };
 			
@@ -308,5 +308,47 @@ namespace renderer
 				nameOffset += MAX_VARIABLE_NAME_LENGTH;
 			}
 		}
+	}
+
+	u32 getShaderProgram(const Allocator* allocator, const MemoryRef& ref)
+	{
+		const usize index = ref.index;
+
+		usize offset{ ref.offset };
+		const auto programs = ::readMemoryBlock<u32, MemoryType::SHADER_PROGRAM>(reinterpret_cast<u8*>(allocator->peek()), &offset);
+		if (index >= programs.size())
+		{
+			return { };
+		}
+
+		return programs.data()[index];
+	}
+
+	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref)
+	{
+		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
+
+		usize index		{ 0 };
+		usize offset	{ ref.offset };
+
+		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
+
+		while ( offset < allocatedSize )
+		{
+			const auto attributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, &offset);
+			const auto uniforms		= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, &offset);
+
+			if (index == ref.index)
+			{
+				return {
+					.attributes = attributes,
+					.uniforms	= uniforms
+				};
+			}
+
+			++index;
+		}
+
+		return { };
 	}
 }
