@@ -116,7 +116,7 @@ namespace renderer
 		return allocatedSize;
 	}
 
-	ConstApiMemory readApiMemory(Allocator* allocator, usize* offset)
+	MutableApiMemory readApiMemory(Allocator* allocator, usize* offset)
 	{
 		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
 

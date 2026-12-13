@@ -33,7 +33,7 @@ namespace renderer
 	};
 
 	usize allocateApiMemory(Allocator* allocator, usize bufferCount, usize vertexArrayCount, usize textureCount);
-	ConstApiMemory readApiMemory(Allocator* allocator, usize* offset);
+	MutableApiMemory readApiMemory(Allocator* allocator, usize* offset);
 	void initializeApiMemory(const MutableApiMemory& memory);
 	void freeApiMemory(const ConstApiMemory& memory);
 
