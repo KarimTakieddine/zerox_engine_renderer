@@ -1,4 +1,8 @@
+#ifdef _DEBUG
+#include <cassert>
+#endif
 #include <cstring>
+#include <new>
 
 #include <padding.h>
 #include <zerox_memory_header.h>
@@ -6,6 +10,7 @@
 #include "mesh_buffers.h"
 #include "renderer.h"
 #include "renderer_constants.h"
+#include "shader_variable.h"
 
 namespace
 {
@@ -13,7 +18,7 @@ namespace
 
 	usize getMemoryBlockSize(const MemoryHeader* header)
 	{
-		const usize unalignedSize = sizeof(MemoryHeader) + ( static_cast<usize>(header->count) * header->size );
+		const usize unalignedSize = static_cast<usize>(header->count) * header->size;
 
 		return unalignedSize + padding::getPaddingBytes(renderer::DATA_ALIGNMENT, unalignedSize);
 	}
@@ -30,7 +35,7 @@ namespace
 
 		if (size)
 		{
-			*size += getMemoryBlockSize(header);
+			*size += sizeof(MemoryHeader);
 		}
 
 		if (count == 0)
@@ -45,15 +50,40 @@ namespace
 			std::memcpy(blockData, data, count * sizeof(T));
 		}
 
+		if (size)
+		{
+			*size += getMemoryBlockSize(header);
+		}
+
 		return blockData;
 	}
 
-	template<typename T, renderer::MemoryType M>
-	std::span<T> readMemoryBlock(u8* rawData, usize* offset)
+	const MemoryHeader* readMemoryHeader(const u8* rawBytes, usize* offset)
 	{
-		const usize headerOffset = *offset;
+		auto* result = reinterpret_cast<const MemoryHeader*>(rawBytes + *offset);
 
-		const auto* header = reinterpret_cast<const MemoryHeader*>(rawData + headerOffset);
+#ifdef _DEBUG
+		auto type = static_cast<std::underlying_type_t<MemoryType>>(result->type);
+
+		assert(
+			( type >= static_cast<std::underlying_type_t<renderer::MemoryType>>(renderer::MemoryType::VERTEX_DATA) ) &&
+			( type <= static_cast<std::underlying_type_t<renderer::MemoryType>>(renderer::MemoryType::LAST) ) );
+#endif
+
+		*offset += sizeof(MemoryHeader);
+
+		return std::launder(result);
+	}
+
+	template<typename T, renderer::MemoryType M>
+	std::span<T> readMemoryBlock(u8* rawBytes, usize* offset)
+	{
+		const MemoryHeader* header = readMemoryHeader(rawBytes, offset);
+
+#ifdef _DEBUG
+		assert(header);
+#endif
+		const usize memoryBlockOffset = *offset;
 
 		*offset += getMemoryBlockSize(header);
 
@@ -69,7 +99,7 @@ namespace
 			return { };
 		}
 
-		return { reinterpret_cast<T*>(rawData + headerOffset + sizeof(MemoryHeader)), count };
+		return { std::launder(reinterpret_cast<T*>(rawBytes + memoryBlockOffset)), count };
 	}
 }
 
@@ -86,7 +116,7 @@ namespace renderer
 		return allocatedSize;
 	}
 
-	ApiMemory readApiMemory(Allocator* allocator, usize* offset)
+	ConstApiMemory readApiMemory(Allocator* allocator, usize* offset)
 	{
 		auto* rawData = reinterpret_cast<u8*>(allocator->peek());
 
@@ -115,7 +145,7 @@ namespace renderer
 		return allocatedSize;
 	}
 
-	usize allocateMeshBuffers(Allocator* allocator, usize count, const ApiMemory& memory)
+	usize allocateMeshBuffers(Allocator* allocator, usize count, const ConstApiMemory& memory)
 	{
 		const usize bufferCount = count << 1;
 		
@@ -164,7 +194,6 @@ namespace renderer
 
 			if (vertices.size() == 0 || elements.size() == 0)
 			{
-				++meshIndex;
 				continue;
 			}
 
@@ -206,5 +235,78 @@ namespace renderer
 	ConstLiveMesh getConstLiveMesh(const Allocator* allocator, const MemoryRef& meshRef, const MemoryRef& buffersRef)
 	{
 		return toConst(getLiveMesh(allocator, meshRef, buffersRef));
+	}
+
+	usize allocateShaders(Allocator* allocator, const u32* shaders, usize count)
+	{
+		usize allocatedSize{ 0 };
+
+		::allocateMemoryBlock<u32, MemoryType::SHADER>(allocator, count, shaders, &allocatedSize);
+
+		return allocatedSize;
+	}
+
+	usize allocateShaderPrograms(Allocator* allocator, const u32* programs, usize count)
+	{
+		usize allocatedSize{ 0 };
+
+		::allocateMemoryBlock<u32, MemoryType::SHADER_PROGRAM>(allocator, count, programs, &allocatedSize);
+
+		return allocatedSize;
+	}
+
+	usize allocateShaderVariables(Allocator* allocator, u32 program)
+	{
+		i32 attributeCount	{ 0 };
+		i32 uniformCount	{ 0 };
+
+		if (attributeCount < 0 || uniformCount < 0)
+		{
+			return 0;
+		}
+
+		usize allocatedSize{ 0 };
+
+		::allocateMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(allocator, static_cast<usize>( uniformCount + attributeCount ) * MAX_VARIABLE_NAME_LENGTH, nullptr, &allocatedSize);
+		::allocateMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(allocator, static_cast<usize>(attributeCount), nullptr, &allocatedSize);
+		::allocateMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(allocator, static_cast<usize>(uniformCount), nullptr, &allocatedSize);
+
+		return allocatedSize;
+	}
+
+	void initializeShaderVariables(const Allocator* allocator, u32 program, usize* offset)
+	{
+		u8* rawData = reinterpret_cast<u8*>(allocator->peek());
+
+		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
+
+		while (*offset < allocatedSize)
+		{
+			auto* namesBuffer = ::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawData, offset).data();
+
+			if (!namesBuffer)
+			{
+				continue;
+			}
+
+			const auto shaderAttributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawData, offset);
+			const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawData, offset);
+
+			usize nameOffset{ 0 };
+			
+			for (usize i = 0; i < shaderAttributes.size(); ++i)
+			{
+				initializeShaderAttribute(shaderAttributes.data() + i, namesBuffer + nameOffset, program, i);
+
+				nameOffset += MAX_VARIABLE_NAME_LENGTH;
+			}
+
+			for (usize i = 0; i < shaderUniforms.size(); ++i)
+			{
+				initializeShaderUniform(shaderAttributes.data() + i, namesBuffer + nameOffset, program, i);
+
+				nameOffset += MAX_VARIABLE_NAME_LENGTH;
+			}
+		}
 	}
 }

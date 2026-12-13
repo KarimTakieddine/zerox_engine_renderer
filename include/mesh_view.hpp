@@ -1,9 +1,8 @@
 #pragma once
 
-#include <span>
-
 #include <zerox_types.h>
 
+#include "spans.hpp"
 #include "vertex.h"
 
 namespace renderer
@@ -13,8 +12,8 @@ namespace renderer
     template<bool IsConst = false>
 	struct MeshView
 	{
-		std::span<std::conditional_t<IsConst, const Vertex, Vertex>> vertices;
-		std::span<std::conditional_t<IsConst, const u32, u32>> elements;
+		DynamicSpan<Vertex, IsConst> vertices;
+		DynamicSpan<u32, IsConst> elements;
 	};
 
 	using MutableMeshView	= MeshView<>;
