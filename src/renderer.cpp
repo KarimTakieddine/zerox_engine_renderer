@@ -260,6 +260,8 @@ namespace renderer
 		i32 attributeCount	{ 0 };
 		i32 uniformCount	{ 0 };
 
+		getProgramMembers(program, &attributeCount, &uniformCount);
+
 		if (attributeCount < 0 || uniformCount < 0)
 		{
 			return 0;
@@ -280,33 +282,32 @@ namespace renderer
 
 		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
 
-		while (*offset < allocatedSize)
+		if (*offset >= allocatedSize)
 		{
-			auto* namesBuffer = ::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, offset).data();
+			return;
+		}
 
-			if (!namesBuffer)
-			{
-				continue;
-			}
+		auto* namesBuffer = ::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, offset).data();
 
-			const auto shaderAttributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, offset);
-			const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
+		if (!namesBuffer)
+		{
+			return;
+		}
 
-			usize nameOffset{ 0 };
-			
-			for (usize i = 0; i < shaderAttributes.size(); ++i)
-			{
-				initializeShaderAttribute(shaderAttributes.data() + i, namesBuffer + nameOffset, program, i);
+		const auto shaderAttributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, offset);
+		const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
 
-				nameOffset += MAX_VARIABLE_NAME_LENGTH;
-			}
+		const usize attributeCount	= shaderAttributes.size();
+		const usize uniformCount	= shaderUniforms.size();
 
-			for (usize i = 0; i < shaderUniforms.size(); ++i)
-			{
-				initializeShaderUniform(shaderAttributes.data() + i, namesBuffer + nameOffset, program, i);
+		for (usize i = 0; i < attributeCount; ++i)
+		{
+			initializeShaderAttribute(shaderAttributes.data() + i, namesBuffer + i * MAX_VARIABLE_NAME_LENGTH, program, i);
+		}
 
-				nameOffset += MAX_VARIABLE_NAME_LENGTH;
-			}
+		for (usize i = 0; i < uniformCount; ++i)
+		{
+			initializeShaderUniform(shaderUniforms.data() + i, namesBuffer + ( attributeCount + i ) * MAX_VARIABLE_NAME_LENGTH, program, i);
 		}
 	}
 
@@ -335,6 +336,8 @@ namespace renderer
 
 		while ( offset < allocatedSize )
 		{
+			::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, &offset).data();
+
 			const auto attributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, &offset);
 			const auto uniforms		= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, &offset);
 
