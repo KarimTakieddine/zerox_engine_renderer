@@ -1,9 +1,12 @@
 #pragma once
 
 #include <zerox_memory_header.h>
+#include <zerox_types.h>
 
 namespace renderer
 {
+	using namespace ZeroXBridge;
+
 	enum class MemoryType : uint32_t
 	{
 		VERTEX_DATA				= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_10,

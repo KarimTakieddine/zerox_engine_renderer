@@ -196,7 +196,7 @@ namespace renderer
     void allocateShaderPrograms(Allocator* allocator, size_t count);
     void allocateMeshes(Allocator* allocator, size_t count, const Mesh* meshes);
     void allocateCamera(Allocator* allocator);
-    void allocateUniformBuffer(Allocator* allocator, size_t segmentCount);
+    //void allocateUniformBuffer(Allocator* allocator, size_t segmentCount);
     void allocateRenderBatchCount(Allocator* allocator);
     void allocateGraphicsResources(Allocator* allocator, const GraphicsConfig* config);
 
