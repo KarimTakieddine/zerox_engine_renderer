@@ -1,36 +1,22 @@
 #pragma once
 
+#include <glm/mat4x4.hpp>
+
 #include <bump_allocator.hpp>
 #include <zerox_types.h>
 
 #include "api_memory.hpp"
 #include "live_mesh.hpp"
 #include "memory_ref.h"
+#include "renderer_constants.h"
 #include "shader_program_view.h"
+#include "uniform_buffer.hpp"
 
 namespace renderer
 {
-	struct ShaderVariable;
-
-	inline constexpr size_t DATA_ALIGNMENT = 16;
-
-	using Allocator = BumpAllocator<DATA_ALIGNMENT>;
+	using Allocator = BumpAllocator<ALLOCATOR_ALIGNMENT>;
 
 	using namespace ZeroXBridge;
-
-	enum class ShaderType : u8
-	{
-		VERTEX		= 0,
-		FRAGMENT	= 1,
-		GEOMETRY	= 2
-	};
-
-	enum class DrawType : u8
-	{
-		STATIC	= 0,
-		DYNAMIC = 1,
-		STREAM	= 2
-	};
 
 	usize allocateApiMemory(Allocator* allocator, usize bufferCount, usize vertexArrayCount, usize textureCount);
 	MutableApiMemory readApiMemory(Allocator* allocator, usize* offset);
@@ -71,4 +57,13 @@ namespace renderer
 
 	u32 getShaderProgram(const Allocator* allocator, const MemoryRef& ref);
 	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref);
+
+	usize allocateCameras(Allocator* allocator, const glm::mat4* matrices, usize count);
+
+	usize allocateUniformBuffer(Allocator* allocator, usize blockCount);
+	MutableUniformBuffer getUniformBuffer(const Allocator* allocator, const MemoryRef& ref);
+	ConstUniformBuffer getConstUniformBuffer(const Allocator* allocator, const MemoryRef& ref);
+	u32 getBuffer(const ConstApiMemory& memory, usize index);
+	bool initializeUniformBuffer(const MutableUniformBuffer& buffer, u32 id, u32 program, const char* name, const char* const* names);
+	void uploadUniformBuffer(const ConstUniformBuffer& buffer, u32 id, usize count, const void* const* data);
 }

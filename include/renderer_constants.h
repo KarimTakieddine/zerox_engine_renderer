@@ -17,6 +17,41 @@ namespace renderer
 		SHADER_ATTRIBUTE		= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_18,
 		SHADER_UNIFORM			= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_19,
 		SHADER_VARIABLE_NAMES	= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_20,
-		LAST					= SHADER_VARIABLE_NAMES
+		CAMERA					= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_21,
+		SHADER_UNIFORM_BLOCK	= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_22,
+		LAST					= SHADER_UNIFORM_BLOCK
 	};
+
+	inline constexpr size_t ALLOCATOR_ALIGNMENT = 16;
+
+	enum class ShaderType : u8
+	{
+		VERTEX		= 0,
+		FRAGMENT	= 1,
+		GEOMETRY	= 2
+	};
+
+	enum class DrawType : u8
+	{
+		STATIC	= 0,
+		DYNAMIC = 1,
+		STREAM	= 2
+	};
+
+	enum class GPUDataType : uint16_t
+	{
+		UNKNOWN				= 0,
+		INT					= 1,
+		UINT				= 2,
+		FLOAT				= 3,
+		UVEC_2				= 4,
+		VEC_2				= 5,
+		VEC_3				= 6,
+		VEC_4				= 7,
+		MAT_4				= 8,
+		SAMPLER_2D			= 9,
+		SAMPLER_2D_ARRAY	= 10
+	};
+
+	constexpr size_t MAX_SHADER_VARIABLE_NAME_LENGTH = 1 << 4;
 }

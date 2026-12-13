@@ -229,14 +229,14 @@ namespace renderer
 		glGetActiveAttrib(
 			program,
 			static_cast<GLuint>(index),
-			MAX_VARIABLE_NAME_LENGTH,
+			MAX_SHADER_VARIABLE_NAME_LENGTH,
 			&nameLength,
 			&count,
 			&type,
 			name);
 
 #ifdef _DEBUG
-		assert(nameLength < MAX_VARIABLE_NAME_LENGTH);
+		assert(nameLength < MAX_SHADER_VARIABLE_NAME_LENGTH);
 		assert(count >= 0);
 #endif
 		
@@ -255,14 +255,14 @@ namespace renderer
 		glGetActiveUniform(
 			program,
 			static_cast<GLuint>(index),
-			MAX_VARIABLE_NAME_LENGTH,
+			MAX_SHADER_VARIABLE_NAME_LENGTH,
 			&nameLength,
 			&count,
 			&type,
 			name);
 
 #ifdef _DEBUG
-		assert(nameLength < MAX_VARIABLE_NAME_LENGTH);
+		assert(nameLength < MAX_SHADER_VARIABLE_NAME_LENGTH);
 		assert(count >= 0);
 #endif
 		
@@ -270,5 +270,90 @@ namespace renderer
 		variable->count		= static_cast<uint16_t>(count);
 		variable->type		= ::glTypeToGPUType(type);
 		variable->location	= glGetUniformLocation(program, name);
+	}
+
+	bool initializeUniformBuffer(const MutableUniformBuffer& buffer, u32 id, u32 program, const char* name, const char* const* names)
+	{
+		const GLuint blockIndex = glGetUniformBlockIndex(program, name);
+
+        if (blockIndex == GL_INVALID_INDEX)
+        {
+            return false;
+        }
+
+		GLint uniformCount{ 0 };
+        glGetActiveUniformBlockiv(program, blockIndex, GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS, &uniformCount);
+        if (uniformCount < 0)
+        {
+            return false;
+        }
+
+		const usize blockCount = static_cast<usize>(uniformCount);
+
+		const auto& blocks = buffer.blocks;
+		if (blocks.size() != blockCount)
+		{
+			return false;
+		}
+
+		std::vector<GLuint> indices(blockCount);
+		std::vector<GLint> offsets(blockCount);
+		std::vector<GLint> strides(blockCount);
+		std::vector<GLint> types(blockCount);
+
+		GLuint* indexData = indices.data();
+
+		glGetUniformIndices(program, uniformCount, names, indexData);
+		glGetActiveUniformsiv(program, uniformCount, indexData, GL_UNIFORM_OFFSET, offsets.data());
+		glGetActiveUniformsiv(program, uniformCount, indexData, GL_UNIFORM_SIZE, strides.data());
+		glGetActiveUniformsiv(program, uniformCount, indexData, GL_UNIFORM_TYPE, types.data());
+
+		isize totalSize{ 0 };
+		for (usize i = 0; i < blockCount; ++i)
+		{
+			const GLsizei stride = strides[i];
+
+			blocks.data()[i] = {
+				.index	= indices[i],
+				.offset	= static_cast<u32>(offsets[i]),
+				.stride	= static_cast<u32>(stride),
+				.type	= ::glTypeToGPUType(static_cast<GLenum>(types[i]))
+			};
+
+			totalSize += stride;
+		}
+
+		glBindBuffer(GL_UNIFORM_BUFFER, id);
+		glBufferData(GL_UNIFORM_BUFFER, totalSize, nullptr, GL_DYNAMIC_DRAW);
+		glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
+		glBindBufferRange(GL_UNIFORM_BUFFER, 0, id, 0, totalSize);
+
+		return true;
+	}
+
+	void uploadUniformBuffer(const ConstUniformBuffer& buffer, u32 id, usize count, const void* const* data)
+	{
+		const auto& blocks = buffer.blocks;
+
+		if (count != blocks.size())
+		{
+			return;
+		}
+
+		glBindBuffer(GL_UNIFORM_BUFFER, id);
+
+        for (size_t i = 0; i < count; ++i)
+        {
+            const UniformBlock* block = blocks.data() + i;
+
+            glBufferSubData(
+				GL_UNIFORM_BUFFER,
+				block->offset,
+				block->stride,
+				data + i);
+        }
+
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	}
 }
