@@ -193,7 +193,7 @@ namespace renderer
 			const auto& vertices = mesh.vertices;
 			const auto& elements = mesh.elements;
 
-			if (!vertices.data() || elements.data())
+			if (!vertices.data() || !elements.data())
 			{
 				continue;
 			}
