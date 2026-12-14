@@ -6,6 +6,7 @@
 #include <zerox_types.h>
 
 #include "api_memory.hpp"
+#include "camera.h"
 #include "live_mesh.hpp"
 #include "memory_ref.h"
 #include "renderer_constants.h"
@@ -58,12 +59,14 @@ namespace renderer
 	u32 getShaderProgram(const Allocator* allocator, const MemoryRef& ref);
 	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref);
 
-	usize allocateCameras(Allocator* allocator, const glm::mat4* matrices, usize count);
+	usize allocateCameras(Allocator* allocator, const Camera* cameras, usize count);
+	const Camera* getCamera(const Allocator* allocator, const MemoryRef& ref);
 
 	usize allocateUniformBuffer(Allocator* allocator, usize blockCount);
 	MutableUniformBuffer getUniformBuffer(const Allocator* allocator, const MemoryRef& ref);
 	ConstUniformBuffer getConstUniformBuffer(const Allocator* allocator, const MemoryRef& ref);
 	u32 getBuffer(const ConstApiMemory& memory, usize index);
 	bool initializeUniformBuffer(const MutableUniformBuffer& buffer, u32 id, u32 program, const char* name, const char* const* names);
-	void uploadUniformBuffer(const ConstUniformBuffer& buffer, u32 id, usize count, const void* const* data);
+	void uploadUniformBuffer(const ConstUniformBuffer& buffer, const void* const* data, u32 id);
+	void uploadCameraUniforms(const ConstUniformBuffer& buffer, const Camera& camera, u32 id);
 }

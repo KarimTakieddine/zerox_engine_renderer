@@ -80,6 +80,7 @@ namespace
 
 #ifdef _DEBUG
 		assert(header);
+		assert(header->size == sizeof(T));
 #endif
 		const usize memoryBlockOffset = *offset;
 
@@ -119,9 +120,9 @@ namespace renderer
 		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
 
 		return {
-			.buffers = readMemoryBlock<u32, MemoryType::BUFFER>(rawBytes, offset),
-			.vertexArrays = readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawBytes, offset),
-			.textures = readMemoryBlock<u32, MemoryType::TEXTURE>(rawBytes, offset)
+			.buffers		= readMemoryBlock<u32, MemoryType::BUFFER>(rawBytes, offset),
+			.vertexArrays	= readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawBytes, offset),
+			.textures		= readMemoryBlock<u32, MemoryType::TEXTURE>(rawBytes, offset)
 		};
 	}
 
@@ -293,10 +294,10 @@ namespace renderer
 		}
 
 		const auto shaderAttributes = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, offset);
-		const auto shaderUniforms = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
+		const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
 
-		const usize attributeCount = shaderAttributes.size();
-		const usize uniformCount = shaderUniforms.size();
+		const usize attributeCount	= shaderAttributes.size();
+		const usize uniformCount	= shaderUniforms.size();
 
 		for (usize i = 0; i < attributeCount; ++i)
 		{
@@ -317,7 +318,7 @@ namespace renderer
 		const auto programs = ::readMemoryBlock<u32, MemoryType::SHADER_PROGRAM>(reinterpret_cast<u8*>(allocator->peek()), &offset);
 		if (index >= programs.size())
 		{
-			return {};
+			return 0;
 		}
 
 		return programs.data()[index];
@@ -334,15 +335,19 @@ namespace renderer
 
 		while (offset < allocatedSize)
 		{
-			::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, &offset);
-			const auto attributes = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, &offset);
-			const auto uniforms = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, &offset);
+			if (!::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, &offset).data())
+			{
+				continue;
+			}
+
+			const auto attributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, &offset);
+			const auto uniforms		= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, &offset);
 
 			if (index == ref.index)
 			{
 				return {
 					.attributes = attributes,
-					.uniforms = uniforms
+					.uniforms	= uniforms
 				};
 			}
 
@@ -352,20 +357,39 @@ namespace renderer
 		return {};
 	}
 
-	usize allocateCameras(Allocator* allocator, const glm::mat4* matrices, usize count)
+	usize allocateCameras(Allocator* allocator, const Camera* cameras, usize count)
 	{
 		usize allocatedSize{ 0 };
 
-		::allocateMemoryBlock<glm::mat4, MemoryType::CAMERA>(allocator, count, matrices, &allocatedSize);
+		::allocateMemoryBlock<Camera, MemoryType::CAMERA>(allocator, count, cameras, &allocatedSize);
 
 		return allocatedSize;
+	}
+
+	const Camera* getCamera(const Allocator* allocator, const MemoryRef& ref)
+	{
+		u8* rawBytes = reinterpret_cast<u8*>(allocator->peek());
+
+		const usize index = ref.index;
+
+		usize offset{ ref.offset };
+
+		const auto cameras = ::readMemoryBlock<Camera, MemoryType::CAMERA>(rawBytes, &offset);
+
+		const Camera* cameraData = cameras.data();
+		if (!cameraData || ( index >= cameras.size() ))
+		{
+			return nullptr;
+		}
+
+		return cameraData + index;
 	}
 
 	usize allocateUniformBuffer(Allocator* allocator, usize blockCount)
 	{
 		usize allocatedSize{ 0 };
 
-		::allocateMemoryBlock<glm::mat4, MemoryType::SHADER_UNIFORM_BLOCK>(allocator, blockCount, nullptr, &allocatedSize);
+		::allocateMemoryBlock<UniformBlock, MemoryType::SHADER_UNIFORM_BLOCK>(allocator, blockCount, nullptr, &allocatedSize);
 
 		return allocatedSize;
 	}
@@ -376,7 +400,7 @@ namespace renderer
 
 		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
 
-		usize index{ 0 };
+		usize index	{ 0 };
 		usize offset{ ref.offset };
 
 		while (offset < allocatedSize)
@@ -416,5 +440,19 @@ namespace renderer
 		}
 
 		return buffers.data()[index];
+	}
+
+	void uploadCameraUniforms(const ConstUniformBuffer& buffer, const Camera& camera, u32 id)
+	{
+#ifdef _DEBUG
+		assert(id > 0);
+		assert(buffer.blocks.size() == 1);
+#endif
+		const glm::mat4 m =
+			glm::inverse(camera.transform) * camera.view * camera.projection;
+
+		const void* matrixData[1] = { &m };
+
+		uploadUniformBuffer(buffer, matrixData, id);
 	}
 }

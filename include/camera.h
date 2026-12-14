@@ -1,15 +1,13 @@
 #pragma once
 
-#include <glm/vec3.hpp>
-#include <glm/matrix.hpp>
+#include <glm/mat4x4.hpp>
 
 namespace renderer
 {
-    struct Camera
-    {
-        glm::mat4 localToWorld	{ 1.0f };
-        glm::mat4 localRotation	{ 1.0f };
-        glm::mat4 view			{ 1.0f };
-        glm::mat4 projection	{ 1.0f };
-    };
+	struct alignas(16) Camera
+	{
+		glm::mat4 view;
+		glm::mat4 projection;
+		glm::mat4 transform;
+	};
 }

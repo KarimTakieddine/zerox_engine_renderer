@@ -332,18 +332,13 @@ namespace renderer
 		return true;
 	}
 
-	void uploadUniformBuffer(const ConstUniformBuffer& buffer, u32 id, usize count, const void* const* data)
+	void uploadUniformBuffer(const ConstUniformBuffer& buffer, const void* const* data, u32 id)
 	{
 		const auto& blocks = buffer.blocks;
 
-		if (count != blocks.size())
-		{
-			return;
-		}
-
 		glBindBuffer(GL_UNIFORM_BUFFER, id);
 
-        for (size_t i = 0; i < count; ++i)
+        for (size_t i = 0; i < blocks.size(); ++i)
         {
             const UniformBlock* block = blocks.data() + i;
 
