@@ -45,7 +45,6 @@ namespace renderer
 	bool isCompiled(u32 shader);
 	bool compileShader(u32 shader);
 	void freeShader(u32 shader);
-
 	usize allocateShaders(Allocator* allocator, const u32* shaders, usize count);
 
 	u32 createShaderProgram();
@@ -54,7 +53,6 @@ namespace renderer
 	bool isLinked(u32 program);
 	bool link(u32 program);
 	void freeShaderProgram(u32 program);
-
 	usize allocateShaderPrograms(Allocator* allocator, const u32* programs, usize count);
 
 	void getProgramMembers(u32 program, i32* attributeCount, i32* uniformCount);
@@ -62,7 +60,6 @@ namespace renderer
 	void initializeShaderAttribute(ShaderVariable* variable, char* name, u32 program, usize index);
 	void initializeShaderUniform(ShaderVariable* variable, char* name, u32 program, usize index);
 	void initializeShaderVariables(const Allocator* allocator, u32 program, usize* offset);
-
 	u32 getShaderProgram(const Allocator* allocator, const MemoryRef& ref);
 	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref);
 
@@ -76,4 +73,6 @@ namespace renderer
 	bool initializeUniformBuffer(const MutableUniformBuffer& buffer, u32 id, u32 program, const char* name, const char* const* names);
 	void uploadUniformBuffer(const ConstUniformBuffer& buffer, const void* const* data, u32 id);
 	void uploadCameraUniforms(const ConstUniformBuffer& buffer, const Camera& camera, u32 id);
+
+
 }
