@@ -19,6 +19,15 @@ namespace renderer
 
 	using namespace ZeroXBridge;
 
+	inline constexpr isize getByteSize(GPUDataType type)
+	{
+		switch (type)
+		{
+		case (GPUDataType::MAT_4):	return sizeof(glm::mat4);
+		default:					return 0;
+		}
+	}
+
 	usize allocateApiMemory(Allocator* allocator, usize bufferCount, usize vertexArrayCount, usize textureCount);
 	MutableApiMemory readApiMemory(Allocator* allocator, usize* offset);
 	void initializeApiMemory(const MutableApiMemory& memory);

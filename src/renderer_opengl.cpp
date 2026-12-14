@@ -345,7 +345,7 @@ namespace renderer
             glBufferSubData(
 				GL_UNIFORM_BUFFER,
 				block->offset,
-				block->stride,
+				static_cast<GLsizeiptr>(block->stride) * getByteSize(block->type),
 				data + i);
         }
 
