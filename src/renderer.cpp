@@ -3,10 +3,12 @@
 #endif
 #include <cstring>
 #include <new>
+#include <string>
 
 #include <padding.h>
 #include <zerox_memory_header.h>
 
+#include "entity_bindings.h"
 #include "mesh_buffers.h"
 #include "renderer.h"
 
@@ -73,8 +75,8 @@ namespace
 		return std::launder(result);
 	}
 
-	template<typename T, renderer::MemoryType M>
-	std::span<T> readMemoryBlock(u8* rawBytes, usize* offset)
+	template<typename T, renderer::MemoryType M, bool IsConst = false>
+	renderer::DynamicSpan<T, IsConst> readMemoryBlock(std::conditional_t<IsConst, const u8*, u8*> rawBytes, usize* offset)
 	{
 		const MemoryHeader* header = readMemoryHeader(rawBytes, offset);
 
@@ -98,7 +100,7 @@ namespace
 			return { };
 		}
 
-		return { std::launder(reinterpret_cast<T*>(rawBytes + memoryBlockOffset)), count };
+		return { std::launder(reinterpret_cast<std::conditional_t<IsConst, const T*, T*>>(rawBytes + memoryBlockOffset)), count };
 	}
 }
 
@@ -191,7 +193,7 @@ namespace renderer
 			const auto& vertices = mesh.vertices;
 			const auto& elements = mesh.elements;
 
-			if (vertices.size() == 0 || elements.size() == 0)
+			if (!vertices.data() || elements.data())
 			{
 				continue;
 			}
@@ -217,6 +219,7 @@ namespace renderer
 		MutableLiveMesh result{ .mesh = getMesh(allocator, meshRef) };
 
 		usize buffersOffset{ buffersRef.offset };
+
 		auto buffers = ::readMemoryBlock<MeshBuffers, MemoryType::MESH_BUFFER>(reinterpret_cast<u8*>(allocator->peek()), &buffersOffset);
 
 		const usize buffersIndex = buffersRef.index;
@@ -315,8 +318,10 @@ namespace renderer
 		const usize index = ref.index;
 
 		usize offset{ ref.offset };
-		const auto programs = ::readMemoryBlock<u32, MemoryType::SHADER_PROGRAM>(reinterpret_cast<u8*>(allocator->peek()), &offset);
-		if (index >= programs.size())
+
+		const auto programs = ::readMemoryBlock<u32, MemoryType::SHADER_PROGRAM, true>(reinterpret_cast<const u8*>(allocator->peek()), &offset);
+
+		if (!programs.data() || index >= programs.size())
 		{
 			return 0;
 		}
@@ -326,22 +331,22 @@ namespace renderer
 
 	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref)
 	{
-		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
+		const auto* rawBytes = reinterpret_cast<const u8*>(allocator->peek());
 
-		usize index{ 0 };
+		usize index	{ 0 };
 		usize offset{ ref.offset };
 
 		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
 
 		while (offset < allocatedSize)
 		{
-			if (!::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES>(rawBytes, &offset).data())
+			if (!::readMemoryBlock<char, MemoryType::SHADER_VARIABLE_NAMES, true>(rawBytes, &offset).data())
 			{
 				continue;
 			}
 
-			const auto attributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, &offset);
-			const auto uniforms		= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, &offset);
+			const auto attributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE, true>(rawBytes, &offset);
+			const auto uniforms		= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM, true>(rawBytes, &offset);
 
 			if (index == ref.index)
 			{
@@ -354,7 +359,7 @@ namespace renderer
 			++index;
 		}
 
-		return {};
+		return { };
 	}
 
 	usize allocateCameras(Allocator* allocator, const Camera* cameras, usize count)
@@ -366,7 +371,7 @@ namespace renderer
 		return allocatedSize;
 	}
 
-	const Camera* getCamera(const Allocator* allocator, const MemoryRef& ref)
+	Camera* getCamera(const Allocator* allocator, const MemoryRef& ref)
 	{
 		u8* rawBytes = reinterpret_cast<u8*>(allocator->peek());
 
@@ -376,13 +381,19 @@ namespace renderer
 
 		const auto cameras = ::readMemoryBlock<Camera, MemoryType::CAMERA>(rawBytes, &offset);
 
-		const Camera* cameraData = cameras.data();
+		Camera* cameraData = cameras.data();
+
 		if (!cameraData || ( index >= cameras.size() ))
 		{
 			return nullptr;
 		}
 
 		return cameraData + index;
+	}
+
+	const Camera* getConstCamera(const Allocator* allocator, const MemoryRef& ref)
+	{
+		return getCamera(allocator, ref);
 	}
 
 	usize allocateUniformBuffer(Allocator* allocator, usize blockCount)
@@ -454,5 +465,99 @@ namespace renderer
 		const void* matrixData[1] = { &m };
 
 		uploadUniformBuffer(buffer, matrixData, id);
+	}
+
+	usize allocateEntityBindings(Allocator* allocator, usize count)
+	{
+		usize allocatedSize{ 0 };
+
+		::allocateMemoryBlock<EntityBindings, MemoryType::RENDER_ENTITY_BINDINGS>(allocator, count, nullptr, &allocatedSize);
+
+		return allocatedSize;
+	}
+
+	EntityBindings* getEntityBindings(const Allocator* allocator, const MemoryRef& ref)
+	{
+		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
+
+		const usize index = ref.index;
+
+		usize offset{ ref.offset };
+
+		const auto entityBindings = ::readMemoryBlock<EntityBindings, MemoryType::RENDER_ENTITY_BINDINGS>(rawBytes, &offset);
+
+		EntityBindings* entityBindingsData = entityBindings.data();
+
+		if (!entityBindingsData || (index >= entityBindings.size()))
+		{
+			return nullptr;
+		}
+
+		return entityBindingsData + index;
+	}
+
+	const EntityBindings* getConstEntityBindings(const Allocator* allocator, const MemoryRef& ref)
+	{
+		return getEntityBindings(allocator, ref);
+	}
+
+	void initializeEntityBindings(const ShaderProgramView& view, EntityBindings* bindings)
+	{
+		const auto& attributes	= view.attributes;
+		const auto& uniforms	= view.uniforms;
+
+		for (usize i = 0; i < attributes.size(); ++i)
+		{
+			const ShaderVariable* attribute = attributes.data() + i;
+			
+			switch (attribute->type)
+			{
+			case GPUDataType::VEC_2:
+				bindings->uvAttribute = attribute;
+				break;
+			case GPUDataType::VEC_3:
+			{
+				const std::string name(attribute->name);
+
+				if (name == "position")
+				{
+					bindings->positionAttribute = attribute;
+				}
+				else if (name == "color")
+				{
+					bindings->colorAttribute = attribute;
+				}
+				break;
+			}
+			default:
+				break;
+			}
+		}
+
+		for (usize i = 0; i < uniforms.size(); ++i)
+		{
+			const ShaderVariable* uniform = uniforms.data() + i;
+
+			switch (uniform->type)
+			{
+			case GPUDataType::UINT:
+				bindings->layerUniform = uniform;
+				break;
+			case GPUDataType::VEC_2:
+				bindings->uvUniform = uniform;
+				break;
+			case GPUDataType::UVEC_2:
+				bindings->tileSizeUniform = uniform;
+				break;
+			case GPUDataType::VEC_4:
+				bindings->colorUniform = uniform;
+				break;
+			case GPUDataType::MAT_4:
+				bindings->modelUniform = uniform;
+				break;
+			default:
+				break;
+			}
+		}
 	}
 }

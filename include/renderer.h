@@ -13,6 +13,8 @@
 
 namespace renderer
 {
+	struct EntityBindings;
+	
 	using Allocator = BumpAllocator<ALLOCATOR_ALIGNMENT>;
 
 	using namespace ZeroXBridge;
@@ -64,7 +66,8 @@ namespace renderer
 	ShaderProgramView getProgramView(const Allocator* allocator, const MemoryRef& ref);
 
 	usize allocateCameras(Allocator* allocator, const Camera* cameras, usize count);
-	const Camera* getCamera(const Allocator* allocator, const MemoryRef& ref);
+	Camera* getCamera(const Allocator* allocator, const MemoryRef& ref);
+	const Camera* getConstCamera(const Allocator* allocator, const MemoryRef& ref);
 
 	usize allocateUniformBuffer(Allocator* allocator, usize blockCount);
 	MutableUniformBuffer getUniformBuffer(const Allocator* allocator, const MemoryRef& ref);
@@ -74,5 +77,8 @@ namespace renderer
 	void uploadUniformBuffer(const ConstUniformBuffer& buffer, const void* const* data, u32 id);
 	void uploadCameraUniforms(const ConstUniformBuffer& buffer, const Camera& camera, u32 id);
 
-
+	usize allocateEntityBindings(Allocator* allocator, usize count);
+	EntityBindings* getEntityBindings(const Allocator* allocator, const MemoryRef& ref);
+	const EntityBindings* getConstEntityBindings(const Allocator* allocator, const MemoryRef& ref);
+	void initializeEntityBindings(const ShaderProgramView& view, EntityBindings* bindings);
 }
