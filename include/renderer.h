@@ -3,6 +3,7 @@
 #include <bump_allocator.hpp>
 #include <zerox_types.h>
 #include <zerox_render_entity.h>
+#include <zerox_texture.h>
 
 #include "api_memory.hpp"
 #include "camera.h"
@@ -91,6 +92,9 @@ namespace renderer
 	ConstBatchView2D getConstBatchView2D(const Allocator* allocator, const MemoryRef& ref);
 	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode);
 	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, u32 program, u32 vertexArray, usize elementCount, DrawMode drawMode);
+
+	void setTextureParameters(u32 target, u32 id, TextureWrapMode wrapModeS, TextureWrapMode wrapModeT, TextureFilter minFilter, TextureFilter magFilter, bool unbind = false);
+	bool uploadTexture(u32 target, u32 id, const Texture& texture, const u8* imageData);
 
 	void configureFrameBuffer();
 	void clearFrameBuffer();

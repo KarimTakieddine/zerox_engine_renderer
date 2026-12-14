@@ -3,6 +3,8 @@
 
 #include <glad/gl.h>
 
+#include <glm/gtc/type_ptr.hpp>
+
 #include "entity_bindings.h"
 #include "mesh_buffers.h"
 #include "renderer.h"
@@ -66,6 +68,42 @@ namespace
         case(GL_SAMPLER_2D_ARRAY):  return GPUDataType::SAMPLER_2D_ARRAY;
         default:                    return GPUDataType::INT;
         }
+	}
+
+	using ZeroXBridge::TextureWrapMode;
+
+	constexpr GLenum wrapModeToGLenum(TextureWrapMode mode)
+	{
+		switch (mode)
+		{
+		case TextureWrapMode::CLAMP_TO_EDGE:	return GL_CLAMP_TO_EDGE;
+		case TextureWrapMode::CLAMP_TO_BORDER:	return GL_CLAMP_TO_BORDER;
+		default:								return GL_CLAMP_TO_EDGE;
+		}
+	}
+
+	using ZeroXBridge::TextureFilter;
+
+	constexpr GLenum filterToGLenum(TextureFilter mode)
+	{
+		switch (mode)
+		{
+		case TextureFilter::NEAREST:	return GL_NEAREST;
+		case TextureFilter::LINEAR:		return GL_LINEAR;
+		default:						return GL_NEAREST;
+		}
+	}
+
+	using ZeroXBridge::TextureFormat;
+
+	constexpr GLenum formatToGLenum(TextureFormat format)
+	{
+		switch (format)
+		{
+		case TextureFormat::RGB:	return GL_RGB;
+		case TextureFormat::RGBA:	return GL_RGBA;
+		default:					return GL_RGB;
+		}
 	}
 }
 
@@ -365,6 +403,46 @@ namespace renderer
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	}
 
+	void setTextureParameters(u32 target, u32 id, TextureWrapMode wrapModeS, TextureWrapMode wrapModeT, TextureFilter minFilter, TextureFilter magFilter, bool unbind /* = false */)
+	{
+		const GLenum targetEnum = static_cast<GLenum>(target);
+
+		glBindTexture(targetEnum, id);
+
+		glTexParameteri(targetEnum, GL_TEXTURE_WRAP_S, ::wrapModeToGLenum(wrapModeS));
+		glTexParameteri(targetEnum, GL_TEXTURE_WRAP_T, ::wrapModeToGLenum(wrapModeT));
+		glTexParameteri(targetEnum, GL_TEXTURE_MIN_FILTER, ::filterToGLenum(minFilter));
+		glTexParameteri(targetEnum, GL_TEXTURE_MAG_FILTER, ::filterToGLenum(magFilter));
+
+		// TODO(Karim): Investigate when exactly this needs to be done
+
+		if (unbind)
+		{
+			glBindTexture(targetEnum, 0);
+		}
+	}
+
+	bool uploadTexture(u32 target, u32 id, const Texture& texture, const u8* imageData)
+	{
+		const u32 width		= texture.width;
+		const u32 height	= texture.height;
+
+		if (!imageData || width == 0 || height == 0)
+		{
+			return false;
+		}
+
+		setTextureParameters(target, id, texture.wrapModeS, texture.wrapModeT, texture.minFilter, texture.magFilter);
+
+		const GLenum format = ::formatToGLenum(texture.format);
+
+		glTexImage2D(
+			GL_TEXTURE_2D, 0, format, static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+			0, format, GL_UNSIGNED_BYTE, imageData);
+
+		return true;
+	}
+
 	void configureFrameBuffer()
 	{
 		glDepthFunc(GL_LEQUAL);
@@ -407,7 +485,24 @@ namespace renderer
 
 	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode)
 	{
+		const glm::mat4 model = ZeroXBridge::transform(entity->transform);
 
+		const ShaderVariable* const modelUniform = bindings->modelUniform;
+		glUniformMatrix4fv(modelUniform->location, modelUniform->count, GL_FALSE, glm::value_ptr(model));
+
+		const Material& material = entity->material;
+		
+		const ShaderVariable* colorUniform = bindings->colorUniform;
+		glUniform4fv(colorUniform->location, static_cast<GLsizei>(colorUniform->count), glm::value_ptr(material.color));
+
+		const ShaderVariable* uvUniform = bindings->uvUniform;
+		glUniform2fv(uvUniform->location, static_cast<GLsizei>(uvUniform->count), glm::value_ptr(material.uvScale));
+
+		const ShaderVariable* tileSizeUniform	= bindings->tileSizeUniform;
+		const glm::u64vec2& tileSize			= material.tileSize;
+
+		glUniform2ui(bindings->tileSizeUniform->location, static_cast<GLuint>(tileSize.x), static_cast<GLuint>(tileSize.y));
+		glUniform1ui(bindings->layerUniform->location, entity->layer);
 
 		glDrawElements(::drawModeToGLenum(drawMode), static_cast<GLsizei>(elementCount), GL_UNSIGNED_INT, nullptr);
 	}
