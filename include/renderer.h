@@ -86,10 +86,10 @@ namespace renderer
 
 	u32 getVertexArray(const ConstApiMemory& memory, usize index);
 	void setVertexLayout(const EntityBindings* bindings, const MeshBuffers* buffers, u32 program, u32 vertexArray);
-	usize allocateBatch2D(usize entityCount);
-	MutableBatchView2D getBatchView2D(const MemoryRef& ref);
-	ConstBatchView2D getConstBatchView2D(const MemoryRef& ref);
-	void renderEntity2D(const ZeroXBridge::RenderEntity2D& entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode);
+	usize allocateBatch2D(Allocator* allocator, usize entityCount);
+	MutableBatchView2D getBatchView2D(const Allocator* allocator, const MemoryRef& ref);
+	ConstBatchView2D getConstBatchView2D(const Allocator* allocator, const MemoryRef& ref);
+	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode);
 	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, u32 program, u32 vertexArray, usize elementCount, DrawMode drawMode);
 
 	void configureFrameBuffer();

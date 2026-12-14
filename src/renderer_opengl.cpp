@@ -36,6 +36,18 @@ namespace
 		}
 	}
 
+	using renderer::DrawMode;
+
+	constexpr GLenum drawModeToGLenum(DrawMode mode)
+	{
+		switch (mode)
+		{
+		case DrawMode::TRIANGLES:	return GL_TRIANGLES;
+		case DrawMode::LINES:		return GL_LINES;
+		default:					return GL_TRIANGLES;
+		}
+	}
+
 	using renderer::GPUDataType;
 
 	constexpr GPUDataType glTypeToGPUType(GLenum type)
@@ -391,5 +403,25 @@ namespace renderer
 	void clearFrameBuffer()
 	{
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	}
+
+	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode)
+	{
+
+
+		glDrawElements(::drawModeToGLenum(drawMode), static_cast<GLsizei>(elementCount), GL_UNSIGNED_INT, nullptr);
+	}
+
+	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, u32 program, u32 vertexArray, usize elementCount, DrawMode drawMode)
+	{
+		glUseProgram(program);
+		glBindVertexArray(vertexArray);
+
+		const auto& entities = view.entities;
+
+		for (usize i = 0; i < entities.size(); ++i)
+		{
+			renderEntity2D(entities.data() + i, bindings, elementCount, drawMode);
+		}
 	}
 }

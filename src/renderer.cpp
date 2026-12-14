@@ -122,9 +122,9 @@ namespace renderer
 		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
 
 		return {
-			.buffers		= readMemoryBlock<u32, MemoryType::BUFFER>(rawBytes, offset),
-			.vertexArrays	= readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawBytes, offset),
-			.textures		= readMemoryBlock<u32, MemoryType::TEXTURE>(rawBytes, offset)
+			.buffers = readMemoryBlock<u32, MemoryType::BUFFER>(rawBytes, offset),
+			.vertexArrays = readMemoryBlock<u32, MemoryType::VERTEX_ARRAY>(rawBytes, offset),
+			.textures = readMemoryBlock<u32, MemoryType::TEXTURE>(rawBytes, offset)
 		};
 	}
 
@@ -297,10 +297,10 @@ namespace renderer
 		}
 
 		const auto shaderAttributes = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE>(rawBytes, offset);
-		const auto shaderUniforms	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
+		const auto shaderUniforms = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM>(rawBytes, offset);
 
-		const usize attributeCount	= shaderAttributes.size();
-		const usize uniformCount	= shaderUniforms.size();
+		const usize attributeCount = shaderAttributes.size();
+		const usize uniformCount = shaderUniforms.size();
 
 		for (usize i = 0; i < attributeCount; ++i)
 		{
@@ -333,7 +333,7 @@ namespace renderer
 	{
 		const auto* rawBytes = reinterpret_cast<const u8*>(allocator->peek());
 
-		usize index	{ 0 };
+		usize index{ 0 };
 		usize offset{ ref.offset };
 
 		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
@@ -345,21 +345,21 @@ namespace renderer
 				continue;
 			}
 
-			const auto attributes	= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE, true>(rawBytes, &offset);
-			const auto uniforms		= ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM, true>(rawBytes, &offset);
+			const auto attributes = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_ATTRIBUTE, true>(rawBytes, &offset);
+			const auto uniforms = ::readMemoryBlock<ShaderVariable, MemoryType::SHADER_UNIFORM, true>(rawBytes, &offset);
 
 			if (index == ref.index)
 			{
 				return {
 					.attributes = attributes,
-					.uniforms	= uniforms
+					.uniforms = uniforms
 				};
 			}
 
 			++index;
 		}
 
-		return { };
+		return {};
 	}
 
 	usize allocateCameras(Allocator* allocator, const Camera* cameras, usize count)
@@ -383,7 +383,7 @@ namespace renderer
 
 		Camera* cameraData = cameras.data();
 
-		if (!cameraData || ( index >= cameras.size() ))
+		if (!cameraData || (index >= cameras.size()))
 		{
 			return nullptr;
 		}
@@ -411,7 +411,7 @@ namespace renderer
 
 		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
 
-		usize index	{ 0 };
+		usize index{ 0 };
 		usize offset{ ref.offset };
 
 		while (offset < allocatedSize)
@@ -503,13 +503,13 @@ namespace renderer
 
 	void initializeEntityBindings(const ShaderProgramView& view, EntityBindings* bindings)
 	{
-		const auto& attributes	= view.attributes;
-		const auto& uniforms	= view.uniforms;
+		const auto& attributes = view.attributes;
+		const auto& uniforms = view.uniforms;
 
 		for (usize i = 0; i < attributes.size(); ++i)
 		{
 			const ShaderVariable* attribute = attributes.data() + i;
-			
+
 			switch (attribute->type)
 			{
 			case GPUDataType::VEC_2:
@@ -571,5 +571,49 @@ namespace renderer
 		}
 
 		return vertexArrays.data()[index];
+	}
+
+	usize allocateBatch2D(Allocator* allocator, usize entityCount)
+	{
+		usize allocatedSize{ 0 };
+
+		::allocateMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D>(allocator, entityCount, nullptr, &allocatedSize);
+
+		return allocatedSize;
+	}
+
+	MutableBatchView2D getBatchView2D(const Allocator* allocator, const MemoryRef& ref)
+	{
+		auto* rawBytes = reinterpret_cast<u8*>(allocator->peek());
+
+		usize index	{ 0 };
+		usize offset{ ref.offset };
+
+		const usize allocatedSize = static_cast<usize>(allocator->getLiveSizeInBytes());
+
+		while (offset < allocatedSize)
+		{
+			const auto batch = ::readMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D>(rawBytes, &offset);
+
+			RenderEntity2D* entities = batch.data();
+			if (!entities)
+			{
+				continue;
+			}
+
+			if (index == ref.index)
+			{
+				return { .entities = batch };
+			}
+
+			++index;
+		}
+
+		return { };
+	}
+
+	ConstBatchView2D getConstBatchView2D(const Allocator* allocator, const MemoryRef& ref)
+	{
+		return toConst(getBatchView2D(allocator, ref));
 	}
 }
