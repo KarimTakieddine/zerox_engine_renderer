@@ -7,6 +7,7 @@
 
 #include "entity_bindings.h"
 #include "mesh_buffers.h"
+#include "render_buffer.h"
 #include "renderer.h"
 #include "shader_variable.h"
 
@@ -518,5 +519,24 @@ namespace renderer
 		{
 			renderEntity2D(entities.data() + i, bindings, elementCount, drawMode);
 		}
+	}
+
+	void initializeRenderBuffer(RenderBuffer* buffer)
+	{
+		glGenTextures(1, &buffer->texture);
+		glGenFramebuffers(1, &buffer->frameBuffer);
+	}
+
+	void bindRenderBuffer(const RenderBuffer* buffer)
+	{
+		glBindFramebuffer(GL_FRAMEBUFFER, buffer->frameBuffer);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, buffer->texture, 0);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	void freeRenderBuffer(const RenderBuffer* buffer)
+	{
+		glDeleteFramebuffers(1, &buffer->frameBuffer);
+		glDeleteTextures(1, &buffer->texture);
 	}
 }

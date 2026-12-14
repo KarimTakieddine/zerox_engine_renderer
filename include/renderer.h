@@ -17,6 +17,7 @@
 namespace renderer
 {
 	struct EntityBindings;
+	struct RenderBuffer;
 	
 	using Allocator = BumpAllocator<ALLOCATOR_ALIGNMENT>;
 
@@ -95,6 +96,10 @@ namespace renderer
 
 	void setTextureParameters(u32 target, u32 id, TextureWrapMode wrapModeS, TextureWrapMode wrapModeT, TextureFilter minFilter, TextureFilter magFilter, bool unbind = false);
 	bool uploadTexture(u32 target, u32 id, const Texture& texture, const u8* imageData);
+
+	void initializeRenderBuffer(RenderBuffer* buffer);
+	void bindRenderBuffer(const RenderBuffer* buffer);
+	void freeRenderBuffer(const RenderBuffer* buffer);
 
 	void configureFrameBuffer();
 	void clearFrameBuffer();
