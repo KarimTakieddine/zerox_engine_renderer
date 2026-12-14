@@ -449,7 +449,7 @@ namespace renderer
 		assert(buffer.blocks.size() == 1);
 #endif
 		const glm::mat4 m =
-			glm::inverse(camera.transform) * camera.view * camera.projection;
+			camera.projection * glm::inverse(camera.transform) * camera.view;
 
 		const void* matrixData[1] = { &m };
 

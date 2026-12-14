@@ -6,8 +6,8 @@ namespace renderer
 {
 	struct alignas(16) Camera
 	{
+		glm::mat4 projection;
 		glm::mat4 transform;
 		glm::mat4 view;
-		glm::mat4 projection;
 	};
 }
