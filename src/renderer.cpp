@@ -560,4 +560,16 @@ namespace renderer
 			}
 		}
 	}
+
+	u32 getVertexArray(const ConstApiMemory& memory, usize index)
+	{
+		const auto& vertexArrays = memory.vertexArrays;
+
+		if (index >= vertexArrays.size())
+		{
+			return 0;
+		}
+
+		return vertexArrays.data()[index];
+	}
 }

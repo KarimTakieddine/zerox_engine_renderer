@@ -23,7 +23,9 @@ namespace renderer
 		CAMERA					= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_21,
 		SHADER_UNIFORM_BLOCK	= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_22,
 		RENDER_ENTITY_BINDINGS	= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_23,
-		LAST					= RENDER_ENTITY_BINDINGS
+		RENDER_BATCH_2D			= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_24,
+		RENDER_BATCH_3D			= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_25,
+		LAST					= RENDER_BATCH_3D
 	};
 
 	inline constexpr size_t ALLOCATOR_ALIGNMENT = 16;
@@ -41,6 +43,12 @@ namespace renderer
 		DYNAMIC = 1,
 		STREAM	= 2
 	};
+
+	enum class DrawMode : u8
+    {
+        TRIANGLES   = 0,
+        LINES       = 1
+    };
 
 	enum class GPUDataType : uint16_t
 	{

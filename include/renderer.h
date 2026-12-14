@@ -2,11 +2,13 @@
 
 #include <bump_allocator.hpp>
 #include <zerox_types.h>
+#include <zerox_render_entity.h>
 
 #include "api_memory.hpp"
 #include "camera.h"
 #include "live_mesh.hpp"
 #include "memory_ref.h"
+#include "render_batch_view.hpp"
 #include "renderer_constants.h"
 #include "shader_program_view.h"
 #include "uniform_buffer.hpp"
@@ -81,4 +83,15 @@ namespace renderer
 	EntityBindings* getEntityBindings(const Allocator* allocator, const MemoryRef& ref);
 	const EntityBindings* getConstEntityBindings(const Allocator* allocator, const MemoryRef& ref);
 	void initializeEntityBindings(const ShaderProgramView& view, EntityBindings* bindings);
+
+	u32 getVertexArray(const ConstApiMemory& memory, usize index);
+	void setVertexLayout(const EntityBindings* bindings, const MeshBuffers* buffers, u32 program, u32 vertexArray);
+	usize allocateBatch2D(usize entityCount);
+	MutableBatchView2D getBatchView2D(const MemoryRef& ref);
+	ConstBatchView2D getConstBatchView2D(const MemoryRef& ref);
+	void renderEntity2D(const ZeroXBridge::RenderEntity2D& entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode);
+	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, u32 program, u32 vertexArray, usize elementCount, DrawMode drawMode);
+
+	void configureFrameBuffer();
+	void clearFrameBuffer();
 }

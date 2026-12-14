@@ -3,6 +3,7 @@
 
 #include <glad/gl.h>
 
+#include "entity_bindings.h"
 #include "mesh_buffers.h"
 #include "renderer.h"
 #include "shader_variable.h"
@@ -350,5 +351,45 @@ namespace renderer
         }
 
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
+	}
+
+	void configureFrameBuffer()
+	{
+		glDepthFunc(GL_LEQUAL);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+		glEnable(GL_DEPTH_TEST);
+		glEnable(GL_CULL_FACE);
+		glEnable(GL_BLEND);
+
+		// Hot pink!
+		glClearColor(1.0f, 0.4118f, 0.7059f, 1.0f);
+	}
+
+	void setVertexLayout(const EntityBindings* bindings, const MeshBuffers* buffers, u32 program, u32 vertexArray)
+	{
+		glUseProgram(program);
+		glBindVertexArray(vertexArray);
+
+		glBindBuffer(GL_ARRAY_BUFFER, buffers->vertex);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers->element);
+
+		const ShaderVariable* positionAttribute = bindings->positionAttribute;
+		const ShaderVariable* colorAttribute	= bindings->colorAttribute;
+		const ShaderVariable* uvAttribute		= bindings->uvAttribute;
+
+		glEnableVertexAttribArray(positionAttribute->location);
+		glVertexAttribPointer(positionAttribute->location, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+
+		glEnableVertexAttribArray(colorAttribute->location);
+		glVertexAttribPointer(colorAttribute->location, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (const void*)(sizeof(glm::vec3)));
+
+		glEnableVertexAttribArray(uvAttribute->location);
+		glVertexAttribPointer(uvAttribute->location, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (const void*)(2 * sizeof(glm::vec3)));
+	}
+
+	void clearFrameBuffer()
+	{
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	}
 }
