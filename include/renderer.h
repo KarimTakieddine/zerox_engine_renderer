@@ -1,7 +1,5 @@
 #pragma once
 
-#include <glm/mat4x4.hpp>
-
 #include <bump_allocator.hpp>
 #include <zerox_types.h>
 
