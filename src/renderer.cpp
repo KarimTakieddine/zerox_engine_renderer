@@ -5,6 +5,8 @@
 #include <new>
 #include <string>
 
+#include <glm/trigonometric.hpp>
+
 #include <padding.h>
 #include <zerox_memory_header.h>
 
@@ -394,6 +396,18 @@ namespace renderer
 	const Camera* getConstCamera(const Allocator* allocator, const MemoryRef& ref)
 	{
 		return getCamera(allocator, ref);
+	}
+
+	f32 getFOVDegrees(const Camera* camera)
+	{
+		return glm::degrees(2 * glm::atan(1.0f / camera->projection[1][1]));
+	}
+
+	glm::vec2 getViewportWorldDimensions(const Camera* camera, f32 nearPlane, f32 eyeZ, f32 aspect)
+	{
+		const f32 worldHeight = 2.0f * nearPlane * eyeZ * glm::tan(glm::radians(getFOVDegrees(camera) * 0.5f));
+
+		return { worldHeight * aspect, worldHeight };
 	}
 
 	usize allocateUniformBuffer(Allocator* allocator, usize blockCount)

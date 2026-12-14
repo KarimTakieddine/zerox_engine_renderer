@@ -72,6 +72,8 @@ namespace renderer
 	usize allocateCameras(Allocator* allocator, const Camera* cameras, usize count);
 	Camera* getCamera(const Allocator* allocator, const MemoryRef& ref);
 	const Camera* getConstCamera(const Allocator* allocator, const MemoryRef& ref);
+	f32 getFOVDegrees(const Camera* camera);
+	glm::vec2 getViewportWorldDimensions(const Camera* camera, f32 nearPlane, f32 eyeZ, f32 aspect);
 
 	usize allocateUniformBuffer(Allocator* allocator, usize blockCount);
 	MutableUniformBuffer getUniformBuffer(const Allocator* allocator, const MemoryRef& ref);
