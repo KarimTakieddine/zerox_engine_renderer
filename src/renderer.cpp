@@ -587,10 +587,11 @@ namespace renderer
 		return vertexArrays.data()[index];
 	}
 
-	usize allocateBatch2D(Allocator* allocator, usize entityCount)
+	usize allocateBatch2D(Allocator* allocator, const BatchData& data, usize entityCount)
 	{
 		usize allocatedSize{ 0 };
 
+		::allocateMemoryBlock<BatchData, MemoryType::RENDER_BATCH_DATA>(allocator, 1, &data, &allocatedSize);
 		::allocateMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D>(allocator, entityCount, nullptr, &allocatedSize);
 
 		return allocatedSize;
@@ -607,6 +608,12 @@ namespace renderer
 
 		while (offset < allocatedSize)
 		{
+			auto* batchData = ::readMemoryBlock<BatchData, MemoryType::RENDER_BATCH_DATA>(rawBytes, &offset).data();
+			if (!batchData)
+			{
+				continue;
+			}
+
 			const auto batch = ::readMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D>(rawBytes, &offset);
 
 			RenderEntity2D* entities = batch.data();
@@ -617,7 +624,7 @@ namespace renderer
 
 			if (index == ref.index)
 			{
-				return { .entities = batch };
+				return { .entities = batch, .data = batchData };
 			}
 
 			++index;
@@ -629,5 +636,35 @@ namespace renderer
 	ConstBatchView2D getConstBatchView2D(const Allocator* allocator, const MemoryRef& ref)
 	{
 		return toConst(getBatchView2D(allocator, ref));
+	}
+
+	void renderBatches(const Allocator* allocator, usize offset, usize bindingsOffset)
+	{
+		const auto* rawBytes = reinterpret_cast<const u8*>(allocator->peek());
+
+		const usize allocatedSize = allocator->getLiveSizeInBytes();
+
+		while (offset < allocatedSize)
+		{
+			const auto* batchData = ::readMemoryBlock<BatchData, MemoryType::RENDER_BATCH_DATA, true>(rawBytes, &offset).data();
+			if (!batchData)
+			{
+				continue;
+			}
+
+			const EntityBindings* entityBindings = getConstEntityBindings(allocator, { .index = batchData->bindingsIndex, .offset = bindingsOffset });
+			if (!entityBindings)
+			{
+				continue;
+			}
+
+			const auto renderBatch_2d = ::readMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D, true>(rawBytes, &offset);
+			if (!renderBatch_2d.data())
+			{
+				continue;
+			}
+			
+			renderBatch2D({ .entities = renderBatch_2d, .data = batchData }, entityBindings, batchData);
+		} 
 	}
 }

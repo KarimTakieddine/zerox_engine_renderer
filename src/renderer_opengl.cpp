@@ -508,16 +508,16 @@ namespace renderer
 		glDrawElements(::drawModeToGLenum(drawMode), static_cast<GLsizei>(elementCount), GL_UNSIGNED_INT, nullptr);
 	}
 
-	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, u32 program, u32 vertexArray, usize elementCount, DrawMode drawMode)
+	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, const BatchData* data)
 	{
-		glUseProgram(program);
-		glBindVertexArray(vertexArray);
+		glUseProgram(data->program);
+		glBindVertexArray(data->vertexArray);
 
 		const auto& entities = view.entities;
 
 		for (usize i = 0; i < entities.size(); ++i)
 		{
-			renderEntity2D(entities.data() + i, bindings, elementCount, drawMode);
+			renderEntity2D(entities.data() + i, bindings, data->elementCount, data->drawMode);
 		}
 	}
 

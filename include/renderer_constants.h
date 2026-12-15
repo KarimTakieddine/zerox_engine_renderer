@@ -25,7 +25,8 @@ namespace renderer
 		RENDER_ENTITY_BINDINGS	= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_23,
 		RENDER_BATCH_2D			= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_24,
 		RENDER_BATCH_3D			= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_25,
-		LAST					= RENDER_BATCH_3D
+		RENDER_BATCH_DATA		= ZeroXBridge::MemoryType::IMPLEMENTATION_DEFINED_26,
+		LAST					= RENDER_BATCH_DATA
 	};
 
 	inline constexpr size_t ALLOCATOR_ALIGNMENT = 16;
@@ -44,7 +45,7 @@ namespace renderer
 		STREAM	= 2
 	};
 
-	enum class DrawMode : u8
+	enum class DrawMode : u64
     {
         TRIANGLES   = 0,
         LINES       = 1

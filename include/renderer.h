@@ -10,6 +10,7 @@
 #include "live_mesh.hpp"
 #include "memory_ref.h"
 #include "render_batch_view.hpp"
+#include "render_batch_data.h"
 #include "renderer_constants.h"
 #include "shader_program_view.h"
 #include "uniform_buffer.hpp"
@@ -90,11 +91,12 @@ namespace renderer
 
 	u32 getVertexArray(const ConstApiMemory& memory, usize index);
 	void setVertexLayout(const EntityBindings* bindings, const MeshBuffers* buffers, u32 program, u32 vertexArray);
-	usize allocateBatch2D(Allocator* allocator, usize entityCount);
+	usize allocateBatch2D(Allocator* allocator, const BatchData& data, usize entityCount);
 	MutableBatchView2D getBatchView2D(const Allocator* allocator, const MemoryRef& ref);
 	ConstBatchView2D getConstBatchView2D(const Allocator* allocator, const MemoryRef& ref);
 	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode);
-	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, u32 program, u32 vertexArray, usize elementCount, DrawMode drawMode);
+	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, const BatchData* data);
+	void renderBatches(const Allocator* allocator, usize offset, usize bindingsOffset);
 
 	void setTextureParameters(u32 target, u32 id, TextureWrapMode wrapModeS, TextureWrapMode wrapModeT, TextureFilter minFilter, TextureFilter magFilter, bool unbind = false);
 	bool uploadTexture(u32 target, u32 id, const Texture& texture, const u8* imageData);
