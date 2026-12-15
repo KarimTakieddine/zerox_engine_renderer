@@ -365,14 +365,17 @@ namespace renderer
 		{
 			const GLsizei stride = strides[i];
 
+			const GPUDataType blockType = glTypeToGPUType(static_cast<GLenum>(types[i]));
+			const u32 strideInBytes		= static_cast<u32>(stride * getByteSize(blockType));
+
 			blocks.data()[i] = {
 				.index	= indices[i],
 				.offset	= static_cast<u32>(offsets[i]),
-				.stride	= static_cast<u32>(stride),
-				.type	= ::glTypeToGPUType(static_cast<GLenum>(types[i]))
+				.stride	= strideInBytes,
+				.type	= blockType
 			};
 
-			totalSize += stride;
+			totalSize += strideInBytes;
 		}
 
 		glBindBuffer(GL_UNIFORM_BUFFER, id);
@@ -397,8 +400,8 @@ namespace renderer
             glBufferSubData(
 				GL_UNIFORM_BUFFER,
 				block->offset,
-				static_cast<GLsizeiptr>(block->stride) * getByteSize(block->type),
-				data + i);
+				static_cast<GLsizeiptr>(block->stride),
+				data[i]);
         }
 
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
