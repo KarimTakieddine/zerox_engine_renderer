@@ -77,6 +77,7 @@ namespace
 	{
 		switch (mode)
 		{
+		case TextureWrapMode::REPEAT:			return GL_REPEAT;
 		case TextureWrapMode::CLAMP_TO_EDGE:	return GL_CLAMP_TO_EDGE;
 		case TextureWrapMode::CLAMP_TO_BORDER:	return GL_CLAMP_TO_BORDER;
 		default:								return GL_CLAMP_TO_EDGE;
