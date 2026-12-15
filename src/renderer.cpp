@@ -638,7 +638,7 @@ namespace renderer
 		return toConst(getBatchView2D(allocator, ref));
 	}
 
-	void renderBatches(const Allocator* allocator, usize offset, usize bindingsOffset)
+	void renderBatches(const Allocator* allocator, const glm::vec2& pixelsPerUnit, usize offset, usize bindingsOffset)
 	{
 		const auto* rawBytes = reinterpret_cast<const u8*>(allocator->peek());
 
@@ -652,7 +652,7 @@ namespace renderer
 			assert(batchData);
 			assert(renderBatch_2d.data());
 #endif
-			renderBatch2D({ .entities = renderBatch_2d, .data = batchData }, batchData->bindings, batchData);
+			renderBatch2D({ .entities = renderBatch_2d, .data = batchData }, batchData->bindings, batchData, pixelsPerUnit);
 		} 
 	}
 }

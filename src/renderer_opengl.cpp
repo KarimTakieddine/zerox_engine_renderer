@@ -487,9 +487,14 @@ namespace renderer
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	}
 
-	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, usize elementCount, DrawMode drawMode)
+	void renderEntity2D(const ZeroXBridge::RenderEntity2D* entity, const EntityBindings* bindings, const glm::vec2& pixelsPerUnit, usize elementCount, DrawMode drawMode)
 	{
-		const glm::mat4 model = ZeroXBridge::transform(entity->transform);
+		glm::mat4 model = ZeroXBridge::transform(entity->transform);
+
+		glm::vec4& position = model[3];
+
+		position.x = glm::round(position.x * pixelsPerUnit.x) / pixelsPerUnit.x;
+		position.y = glm::round(position.y * pixelsPerUnit.y) / pixelsPerUnit.y;
 
 		const ShaderVariable* const modelUniform = bindings->modelUniform;
 		glUniformMatrix4fv(modelUniform->location, modelUniform->count, GL_FALSE, glm::value_ptr(model));
@@ -511,7 +516,7 @@ namespace renderer
 		glDrawElements(::drawModeToGLenum(drawMode), static_cast<GLsizei>(elementCount), GL_UNSIGNED_INT, nullptr);
 	}
 
-	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, const BatchData* data)
+	void renderBatch2D(const ConstBatchView2D& view, const EntityBindings* bindings, const BatchData* data, const glm::vec2& pixelsPerUnit)
 	{
 		glUseProgram(data->program);
 		glBindVertexArray(data->vertexArray);
@@ -520,7 +525,7 @@ namespace renderer
 
 		for (usize i = 0; i < entities.size(); ++i)
 		{
-			renderEntity2D(entities.data() + i, bindings, data->elementCount, data->drawMode);
+			renderEntity2D(entities.data() + i, bindings, pixelsPerUnit, data->elementCount, data->drawMode);
 		}
 	}
 
