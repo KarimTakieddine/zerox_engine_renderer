@@ -447,6 +447,45 @@ namespace renderer
 		return true;
 	}
 
+	bool uploadTextureArray(u32 id, const Texture& texture, usize count, const u8* const* imageData)
+	{
+		if (id == 0 || !imageData)
+		{
+			return false;
+		}
+
+		setTextureParameters(
+			static_cast<u32>(GL_TEXTURE_2D_ARRAY),
+			id,
+			texture.wrapModeS,
+			texture.wrapModeT,
+			texture.minFilter,
+			texture.magFilter);
+
+		const u32 width		= texture.width;
+		const u32 height	= texture.height;
+
+		if (width == 0 || height == 0)
+		{
+			return false;
+		}
+
+		glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, width, height, static_cast<GLsizei>(count));
+
+		const ZeroXBridge::TextureFormat format = texture.format;
+
+		for (size_t i = 0; i < count; ++i)
+		{
+			glTexSubImage3D(
+				GL_TEXTURE_2D_ARRAY, 0,
+				0, 0, i,
+				width, height, 1,
+				::formatToGLenum(format), GL_UNSIGNED_BYTE, imageData[i]);
+		}
+
+		return true;
+	}
+
 	void configureFrameBuffer()
 	{
 		glDepthFunc(GL_LEQUAL);

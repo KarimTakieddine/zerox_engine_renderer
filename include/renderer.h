@@ -100,6 +100,7 @@ namespace renderer
 
 	void setTextureParameters(u32 target, u32 id, TextureWrapMode wrapModeS, TextureWrapMode wrapModeT, TextureFilter minFilter, TextureFilter magFilter, bool unbind = false);
 	bool uploadTexture(u32 target, u32 id, const Texture& texture, const u8* imageData);
+	bool uploadTextureArray(u32 id, const Texture& texture, usize count, const u8* const* imageData);
 
 	void initializeRenderBuffer(RenderBuffer* buffer);
 	void bindRenderBuffer(const RenderBuffer* buffer);
