@@ -1,10 +1,14 @@
 #pragma once
 
+#include <zerox_types.h>
+
 namespace renderer
 {
+	using namespace ZeroXBridge;
+
 	struct RenderBuffer
 	{
-		unsigned int textureHandle		{ 0 };
-		unsigned int frameBufferHandle	{ 0 };
+		u32 texture		{ 0 };
+		u32 frameBuffer	{ 0 };
 	};
 }
