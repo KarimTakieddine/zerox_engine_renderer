@@ -646,25 +646,13 @@ namespace renderer
 
 		while (offset < allocatedSize)
 		{
-			const auto* batchData = ::readMemoryBlock<BatchData, MemoryType::RENDER_BATCH_DATA, true>(rawBytes, &offset).data();
-			if (!batchData)
-			{
-				continue;
-			}
-
-			const EntityBindings* entityBindings = getConstEntityBindings(allocator, { .index = batchData->bindingsIndex, .offset = bindingsOffset });
-			if (!entityBindings)
-			{
-				continue;
-			}
-
-			const auto renderBatch_2d = ::readMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D, true>(rawBytes, &offset);
-			if (!renderBatch_2d.data())
-			{
-				continue;
-			}
-			
-			renderBatch2D({ .entities = renderBatch_2d, .data = batchData }, entityBindings, batchData);
+			const auto* batchData		= ::readMemoryBlock<BatchData, MemoryType::RENDER_BATCH_DATA, true>(rawBytes, &offset).data();
+			const auto renderBatch_2d	= ::readMemoryBlock<RenderEntity2D, MemoryType::RENDER_BATCH_2D, true>(rawBytes, &offset);
+#ifdef _DEBUG
+			assert(batchData);
+			assert(renderBatch_2d.data());
+#endif
+			renderBatch2D({ .entities = renderBatch_2d, .data = batchData }, batchData->bindings, batchData);
 		} 
 	}
 }
